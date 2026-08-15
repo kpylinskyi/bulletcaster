@@ -1,0 +1,7 @@
+*.OBJ
+*.EXE
+*.MAP
+
+build/
+
+.DS_Store
