@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 
-void put_pixel(uint32_t *framebuffer, int width, int height, int x, int y, uint32_t color) {
+static void put_pixel(uint32_t *framebuffer, const int width, const int height, const int x, const int y, const uint32_t color) {
     if (x < 0 || x >= width || y < 0 || y >= height) {
         return;
     }
@@ -19,6 +19,7 @@ int main(int argc, char* argv[]) {
     SDL_Texture *texture = NULL;
 
     SDL_Event event;
+    bool keys[SDL_SCANCODE_COUNT] = {false};
 
     uint32_t *framebuffer = NULL;
 
@@ -46,6 +47,8 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    SDL_SetRenderLogicalPresentation(renderer, GAME_WIDTH, GAME_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+
     framebuffer = (uint32_t*)malloc(GAME_WIDTH * GAME_HEIGHT * sizeof(uint32_t));
     if (!framebuffer) {
         fprintf(stderr, "Framebuffer failed on initialize.\n");
@@ -66,10 +69,30 @@ int main(int argc, char* argv[]) {
                 case SDL_EVENT_QUIT:
                     quit = true;
                     break;
+                case SDL_EVENT_KEY_DOWN:
+                    keys[event.key.scancode] = true;
+                    break;
+                case SDL_EVENT_KEY_UP:
+                    keys[event.key.scancode] = false;
+                    break;
                 default:
                     break;
             }
         }
+
+        const bool move_forward  = keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP];
+        const bool move_backward = keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN];
+        const bool strafe_left   = keys[SDL_SCANCODE_A];
+        const bool strafe_right  = keys[SDL_SCANCODE_D];
+        const bool turn_left     = keys[SDL_SCANCODE_LEFT]  || keys[SDL_SCANCODE_Q];
+        const bool turn_right    = keys[SDL_SCANCODE_RIGHT] || keys[SDL_SCANCODE_E];
+
+        if (move_forward) printf("Move forward\n");
+        if (move_backward) printf("Move backward\n");
+        if (strafe_left) printf("Strafe left\n");
+        if (strafe_right) printf("Strafe right\n");
+        if (turn_left) printf("Turn left\n");
+        if (turn_right) printf("Turn right\n");
 
         for (int y = 0; y < GAME_HEIGHT; y++) {
             for (int x = 0; x < GAME_WIDTH; x++) {
