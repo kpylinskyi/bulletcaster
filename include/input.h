@@ -9,7 +9,7 @@
 
 #include "SDL3/SDL_events.h"
 
-void input_handle_event(const SDL_Event *event);
+bool input_init(void);
 
 bool input_move_forward(void);
 bool input_move_backward(void);

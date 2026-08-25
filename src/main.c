@@ -8,6 +8,7 @@
 
 int main(int argc, char* argv[]) {
     if (!video_init()) return 1;
+    if (!input_init()) return 1;
 
     SDL_Event event;
     bool quit = false;
@@ -15,7 +16,6 @@ int main(int argc, char* argv[]) {
     while (!quit) {
         while (SDL_PollEvent(&event)) {
             if ( event.type == SDL_EVENT_QUIT ) quit = true;
-            else input_handle_event(&event);
         }
 
         if (input_move_forward()) printf("Move forward\n");
