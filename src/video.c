@@ -4,10 +4,8 @@
 
 #include "video.h"
 
-#include "SDL3/SDL_init.h"
-#include "SDL3/SDL_render.h"
+#include <SDL3/SDL.h>
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,37 +19,66 @@ static const int GAME_HEIGHT = 480;
 
 bool video_init(void) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
-        fprintf(stderr, "SDL_INIT_VIDEO failed on initialize. SDL Error: %s\n", SDL_GetError());
+        SDL_LogError(
+            SDL_LOG_CATEGORY_VIDEO,
+            "Failed to initialize video subsystem: %s",
+            SDL_GetError()
+        );
+
         return false;
     }
 
     window = SDL_CreateWindow("Bullet Caster", GAME_WIDTH, GAME_HEIGHT, SDL_WINDOW_BORDERLESS);
     if (!window) {
-        fprintf(stderr, "Window failed on initialize. SDL Error: %s\n", SDL_GetError());
-        return false;
+        SDL_LogError(
+            SDL_LOG_CATEGORY_VIDEO,
+            "Failed to create window: %s",
+            SDL_GetError()
+        );
+
+        goto fail;
     }
 
     renderer = SDL_CreateRenderer(window, NULL);
     if (!renderer) {
-        fprintf(stderr, "Renderer failed on initialize. SDL Error: %s\n", SDL_GetError());
-        return false;
+        SDL_LogError(
+            SDL_LOG_CATEGORY_RENDER,
+            "Failed to create renderer: %s",
+            SDL_GetError()
+        );
+
+        goto fail;
     }
 
     SDL_SetRenderLogicalPresentation(renderer, GAME_WIDTH, GAME_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
     framebuffer = (uint32_t*)malloc(GAME_WIDTH * GAME_HEIGHT * sizeof(uint32_t));
     if (!framebuffer) {
-        fprintf(stderr, "Framebuffer failed on initialize.\n");
-        return false;
+        SDL_LogError(
+            SDL_LOG_CATEGORY_APPLICATION,
+            "Failed to allocate framebuffer"
+        );
+
+        goto fail;
     }
 
     texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, GAME_WIDTH, GAME_HEIGHT);
     if (!texture) {
-        fprintf(stderr, "Texture failed on initialize. SDL Error: %s\n", SDL_GetError());
-        return false;
+        SDL_LogError(
+            SDL_LOG_CATEGORY_RENDER,
+            "Failed to create texture: %s",
+            SDL_GetError()
+        );
+
+        goto fail;
     }
 
     return true;
+
+fail:
+    video_teardown();
+
+    return false;
 }
 
 void video_clear(void) {
@@ -90,7 +117,7 @@ void video_draw_rect(int x_pos, int y_pos, int width, int height, uint32_t color
 void video_present(void) {
     SDL_UpdateTexture(texture, NULL, framebuffer, GAME_WIDTH * (int)sizeof(uint32_t));
 
-    SDL_SetRenderDrawColor(renderer, 111, 111, 111, 111);
+    SDL_SetRenderDrawColor(renderer, 111, 111, 111, 255);
     SDL_RenderClear(renderer);
     SDL_RenderTexture(renderer, texture, NULL, NULL);
 
@@ -98,9 +125,19 @@ void video_present(void) {
 }
 
 void video_teardown(void) {
+    if ( texture )
+        SDL_DestroyTexture(texture);
+
+    if ( renderer )
+        SDL_DestroyRenderer(renderer);
+
+    if ( window )
+        SDL_DestroyWindow(window);
+
     free(framebuffer);
 
-    SDL_DestroyTexture(texture);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
+    texture = NULL;
+    framebuffer = NULL;
+    renderer = NULL;
+    window = NULL;
 }

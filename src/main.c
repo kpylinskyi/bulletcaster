@@ -10,12 +10,22 @@ int main(int argc, char* argv[]) {
     if (!video_init()) return 1;
     if (!input_init()) return 1;
 
+    SDL_SetLogPriority(SDL_LOG_CATEGORY_INPUT, SDL_LOG_PRIORITY_INFO);
+
     SDL_Event event;
     bool quit = false;
 
     while (!quit) {
         while (SDL_PollEvent(&event)) {
-            if ( event.type == SDL_EVENT_QUIT ) quit = true;
+            if (event.type == SDL_EVENT_QUIT)
+                quit = true;
+
+            if (event.type == SDL_EVENT_KEY_DOWN)
+                SDL_LogInfo(
+                    SDL_LOG_CATEGORY_INPUT,
+                    "Key down: %s",
+                    SDL_GetKeyName(event.key.key)
+                );
         }
 
         if (input_move_forward()) printf("Move forward\n");
