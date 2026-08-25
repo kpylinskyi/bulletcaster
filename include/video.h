@@ -9,6 +9,7 @@
 #include <stdlib.h>
 
 bool video_init(void);
+
 void video_clear(void);
 void video_draw_point(int x_pos, int y_pos, uint32_t color);
 void video_draw_vline(int x_pos, int y_start, int y_end, uint32_t color);
