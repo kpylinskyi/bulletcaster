@@ -25,16 +25,18 @@ FetchContent_Declare(
 # make SDL3 available
 FetchContent_MakeAvailable(SDL3)
 
-set(BC_SRC src)
-set(BC_INCL include)
+set(GAME_SRC src)
+set(GAME_INCL include)
 
 add_executable(BulletCaster
-    ${BC_SRC}/main.c
+        ${GAME_SRC}/main.c
+        ${GAME_SRC}/input.c
+        ${GAME_SRC}/video.c
 )
 
 target_include_directories(BulletCaster
     PRIVATE
-    ${PROJECT_SOURCE_DIR}/${BC_INCL}
+    ${PROJECT_SOURCE_DIR}/${GAME_INCL}
 )
 
 target_link_libraries(BulletCaster PRIVATE SDL3::SDL3)

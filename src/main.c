@@ -4,64 +4,16 @@
 #include <stdlib.h>
 #include <stdbool.h>
 
-static void put_pixel(uint32_t *framebuffer, const int width, const int height, const int x, const int y, const uint32_t color) {
-    if (x < 0 || x >= width || y < 0 || y >= height) {
-        return;
-    }
-
-    framebuffer[y * width + x] = color;
-}
+#include "video.h"
 
 int main(int argc, char* argv[]) {
-
-    SDL_Window *window = NULL;
-    SDL_Renderer *renderer = NULL;
-    SDL_Texture *texture = NULL;
 
     SDL_Event event;
     bool keys[SDL_SCANCODE_COUNT] = {false};
 
-    uint32_t *framebuffer = NULL;
-
-    const int GAME_WIDTH = 640;
-    const int GAME_HEIGHT = 400;
-
     bool quit = false;
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        fprintf(stderr, "SDL3 failed on initialize. SDL Error: %s\n", SDL_GetError());
-        return 1;
-    }
-
-    printf("SDL3 ready\n");
-
-    window = SDL_CreateWindow("BC", GAME_WIDTH, GAME_HEIGHT, SDL_WINDOW_RESIZABLE);
-    if (!window) {
-        fprintf(stderr, "Window failed on initialize. SDL Error: %s\n", SDL_GetError());
-        return 1;
-    }
-
-    renderer = SDL_CreateRenderer(window, NULL);
-    if (!renderer) {
-        fprintf(stderr, "Renderer failed on initialize. SDL Error: %s\n", SDL_GetError());
-        return 1;
-    }
-
-    SDL_SetRenderLogicalPresentation(renderer, GAME_WIDTH, GAME_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-
-    framebuffer = (uint32_t*)malloc(GAME_WIDTH * GAME_HEIGHT * sizeof(uint32_t));
-    if (!framebuffer) {
-        fprintf(stderr, "Framebuffer failed on initialize.\n");
-        return 1;
-    }
-
-    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, GAME_WIDTH, GAME_HEIGHT);
-    if (!texture) {
-        fprintf(stderr, "Texture failed on initialize. SDL Error: %s\n", SDL_GetError());
-        return 1;
-    }
-
-
+    if (!video_init()) return 1;
 
     while (!quit) {
         while (SDL_PollEvent(&event)) {
@@ -94,27 +46,26 @@ int main(int argc, char* argv[]) {
         if (turn_left) printf("Turn left\n");
         if (turn_right) printf("Turn right\n");
 
-        for (int y = 0; y < GAME_HEIGHT; y++) {
-            for (int x = 0; x < GAME_WIDTH; x++) {
+        video_clear();
+
+        for (int y = 0; y < 300; y++) {
+            for (int x = 0; x < 300; x++) {
                 const bool checker = ((x / 20) + (y / 20)) % 2 == 0;
-                put_pixel(framebuffer, GAME_WIDTH, GAME_HEIGHT, x, y, checker ? 0xFF3366FFu : 0xFF111111u);
+                video_draw_point( x, y, checker ? 0xFF3366FFu : 0xFF111111u );
             }
         }
 
-        SDL_SetRenderDrawColor(renderer, 122, 111, 133, 225);
-        SDL_RenderClear(renderer);
+        for (int x = 70; x < 100; ++x) {
+            video_draw_vline( x, 110, 200, 0xFF3366FFu );
+        }
 
-        SDL_UpdateTexture(texture, NULL, framebuffer, GAME_WIDTH * (int) sizeof(uint32_t));
-        SDL_RenderTexture(renderer, texture, NULL, NULL);
+        video_draw_rect( 20, 30, 50, 100, 0xFF3366FFu );
 
-        SDL_RenderPresent(renderer);
+        video_present();
+
     }
 
-    free(framebuffer);
-
-    SDL_DestroyTexture(texture);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
+    video_clear();
 
     SDL_Quit();
     return 0;
