@@ -5,10 +5,12 @@
 
 #include "video.h"
 #include "input.h"
+#include "player.h"
 
 int main(int argc, char* argv[]) {
     if (!video_init()) return 1;
     if (!input_init()) return 1;
+    if (!player_init()) return 1;
 
     SDL_SetLogPriority(SDL_LOG_CATEGORY_INPUT, SDL_LOG_PRIORITY_INFO);
 
@@ -28,12 +30,7 @@ int main(int argc, char* argv[]) {
                 );
         }
 
-        if (input_move_forward()) printf("Move forward\n");
-        if (input_move_backward()) printf("Move backward\n");
-        if (input_strafe_left()) printf("Strafe left\n");
-        if (input_strafe_right()) printf("Strafe right\n");
-        if (input_turn_left()) printf("Turn left\n");
-        if (input_turn_right()) printf("Turn right\n");
+        player_update();
 
         video_clear();
 
