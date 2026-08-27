@@ -2,6 +2,9 @@
 // Created by Kyrylo Pylinskyi on 25/08/2026.
 //
 
+#define GAME_WIDTH 640
+#define GAME_HEIGHT 480
+
 #include "video.h"
 
 #include <SDL3/SDL.h>
@@ -13,9 +16,6 @@ static SDL_Window *window = NULL;
 static SDL_Renderer *renderer = NULL;
 static SDL_Texture *texture = NULL;
 static uint32_t *framebuffer = NULL;
-
-static const int GAME_WIDTH = 640;
-static const int GAME_HEIGHT = 480;
 
 bool video_init(void) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
