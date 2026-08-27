@@ -39,6 +39,14 @@ target_include_directories(BulletCaster
     ${PROJECT_SOURCE_DIR}/${GAME_INCL}
 )
 
+target_compile_options(BulletCaster PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Wconversion
+        -Wshadow
+)
+
 target_link_libraries(BulletCaster PRIVATE SDL3::SDL3)
 
 if(WIN32)
