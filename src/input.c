@@ -31,12 +31,12 @@ bool input_strafe_right(void) {
     return keyboard_keys[SDL_SCANCODE_D];
 }
 
-bool input_turn_left(void) {
+bool input_rotate_left(void) {
     return keyboard_keys[SDL_SCANCODE_LEFT]
         || keyboard_keys[SDL_SCANCODE_Q];
 }
 
-bool input_turn_right(void) {
+bool input_rotate_right(void) {
     return keyboard_keys[SDL_SCANCODE_RIGHT]
         || keyboard_keys[SDL_SCANCODE_E];
 }
