@@ -1,0 +1,29 @@
+//
+// Created by Kyrylo Pylinskyi on 27/08/2026.
+//
+
+#ifndef BULLETCASTER_PLAYER_H
+#define BULLETCASTER_PLAYER_H
+
+#include <stdbool.h>
+
+bool player_init(void);
+void player_update(void);
+
+void player_move(double move_speed);
+void player_strafe(double strafe_speed);
+void player_rotate(double rot_speed);
+
+double player_get_pos_x(void);
+double player_get_pos_y(void);
+
+double player_get_dir_x(void);
+double player_get_dir_y(void);
+
+double player_get_plane_x(void);
+double player_get_plane_y(void);
+
+void dump(void);
+
+
+#endif //BULLETCASTER_PLAYER_H
