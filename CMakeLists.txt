@@ -32,6 +32,8 @@ add_executable(BulletCaster
         ${GAME_SRC}/main.c
         ${GAME_SRC}/input.c
         ${GAME_SRC}/video.c
+        ${GAME_SRC}/map.c
+        ${GAME_SRC}/player.c
 )
 
 target_include_directories(BulletCaster
