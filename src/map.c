@@ -32,6 +32,12 @@ static const int map[MAP_H][MAP_W] =
     {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
 };
 
+bool map_init() {
+    if (!map) return false;
+
+    return true;
+}
+
 int map_get(const int x, const int y) {
     if (x < 0 || x >= MAP_W || y < 0 || y >= MAP_H) {
         return 1;

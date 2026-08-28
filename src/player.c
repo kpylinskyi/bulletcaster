@@ -19,6 +19,9 @@ static double player_plane_y = 0.66; // FOV
 
 bool player_init(void)
 {
+    if (!input_init()) return false;
+    if (!map_init()) return false;
+
     player_pos_x = 4.0;
     player_pos_y = 3.0;
 
@@ -104,7 +107,7 @@ double player_get_plane_y(void) {
     return player_plane_y;
 }
 
-void dump(void) {
+void player_dump(void) {
     printf(
         "pos=(%.6f, %.6f) dir=(%.12f, %.12f) plane=(%.12f, %.12f)\n",
         player_pos_x,

@@ -4,15 +4,11 @@
 #include <stdbool.h>
 
 #include "video.h"
-#include "input.h"
 #include "player.h"
 
 int main(int argc, char* argv[]) {
     if (!video_init()) return 1;
-    if (!input_init()) return 1;
     if (!player_init()) return 1;
-
-    SDL_SetLogPriority(SDL_LOG_CATEGORY_INPUT, SDL_LOG_PRIORITY_INFO);
 
     SDL_Event event;
     bool quit = false;

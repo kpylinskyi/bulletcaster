@@ -23,7 +23,7 @@ double player_get_dir_y(void);
 double player_get_plane_x(void);
 double player_get_plane_y(void);
 
-void dump(void);
+void player_dump(void);
 
 
 #endif //BULLETCASTER_PLAYER_H

@@ -7,8 +7,6 @@
 
 #include <stdbool.h>
 
-#include "SDL3/SDL_events.h"
-
 bool input_init(void);
 
 bool input_move_forward(void);

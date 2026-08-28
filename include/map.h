@@ -8,6 +8,8 @@
 #define MAP_H 24
 #define MAP_W 24
 
+#include <stdbool.h>
+
 enum Map {
     FLOOR = 0,
     WALL1 = 1,
@@ -16,6 +18,8 @@ enum Map {
     WALL4 = 4,
     WALL5 = 5,
 };
+
+bool map_init();
 
 int map_get(int x, int y);
 
