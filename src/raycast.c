@@ -115,6 +115,12 @@ void raycast_render(void) {
             default: color = 0; break;
         }
 
+        // make color darker for y-side walls
+
+        if (side) {
+            color = ((color & 0xFEFEFE00u) >> 1) | (color & 0x000000FFu);
+        }
+
         // video draw vertical line
 
         video_draw_vline(x, y_start, y_end, color);
