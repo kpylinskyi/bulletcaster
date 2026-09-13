@@ -36,9 +36,9 @@ bool player_init(void)
 
 void player_update(void)
 {
-    const double move_speed = 0.05;
-    const double strafe_speed = 0.05;
-    const double rot_speed = 0.03;
+    const double move_speed = 0.005;
+    const double strafe_speed = 0.005;
+    const double rot_speed = 0.003;
 
     if (input_move_forward()) player_move(move_speed);
     if (input_move_backward()) player_move(-move_speed);
@@ -117,4 +117,15 @@ void player_dump(void) {
         player_plane_x,
         player_plane_y
     );
+}
+
+void player_dump_map(void) {
+    for (int x = 0; x < 24; ++x) {
+        for (int y = 0; y < 24; ++y) {
+            if ((int) player_pos_x == x && (int) player_pos_y == y) printf("X\t");
+            else printf("%d\t", map_get(x, y));
+        }
+        printf("\n");
+    }
+    printf("\n\n");
 }

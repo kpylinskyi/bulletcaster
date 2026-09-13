@@ -17,4 +17,7 @@ void video_draw_rect(int x_pos, int y_pos, int width, int height, uint32_t color
 void video_present(void);
 void video_teardown(void);
 
+int video_get_width(void);
+int video_get_height(void);
+
 #endif //BULLETCASTER_VIDEO_H

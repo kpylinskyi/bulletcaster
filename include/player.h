@@ -24,6 +24,7 @@ double player_get_plane_x(void);
 double player_get_plane_y(void);
 
 void player_dump(void);
+void player_dump_map(void);
 
 
 #endif //BULLETCASTER_PLAYER_H

@@ -19,7 +19,7 @@ enum Map {
     WALL5 = 5,
 };
 
-bool map_init();
+bool map_init(void);
 
 int map_get(int x, int y);
 

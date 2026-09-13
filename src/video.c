@@ -2,8 +2,8 @@
 // Created by Kyrylo Pylinskyi on 25/08/2026.
 //
 
-#define GAME_WIDTH 640
-#define GAME_HEIGHT 480
+#define GAME_WIDTH 680
+#define GAME_HEIGHT 420
 
 #include "video.h"
 
@@ -28,7 +28,7 @@ bool video_init(void) {
         return false;
     }
 
-    window = SDL_CreateWindow("Bullet Caster", GAME_WIDTH, GAME_HEIGHT, SDL_WINDOW_BORDERLESS);
+    window = SDL_CreateWindow("Bullet Caster", GAME_WIDTH, GAME_HEIGHT, SDL_WINDOW_RESIZABLE);
     if (!window) {
         SDL_LogError(
             SDL_LOG_CATEGORY_VIDEO,
@@ -140,4 +140,12 @@ void video_teardown(void) {
     framebuffer = NULL;
     renderer = NULL;
     window = NULL;
+}
+
+int video_get_width(void) {
+    return GAME_WIDTH;
+}
+
+int video_get_height(void) {
+    return GAME_HEIGHT;
 }
