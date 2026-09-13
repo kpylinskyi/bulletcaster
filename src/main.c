@@ -3,11 +3,13 @@
 #include <stdio.h>
 #include <stdbool.h>
 
+#include "time.h"
 #include "raycast.h"
 #include "player.h"
 #include "video.h"
 
 int main(int argc, char* argv[]) {
+    time_init();
     if (!raycast_init()) return false;
     if (!player_init()) return false;
 
@@ -15,6 +17,8 @@ int main(int argc, char* argv[]) {
     bool quit = false;
 
     while (!quit) {
+        const double dt = time_tick();
+
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT)
                 quit = true;
@@ -27,7 +31,7 @@ int main(int argc, char* argv[]) {
                 );
         }
 
-        player_update();
+        player_update(dt);
 
         raycast_render();
     }

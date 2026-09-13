@@ -35,6 +35,7 @@ add_executable(BulletCaster
         ${GAME_SRC}/map.c
         ${GAME_SRC}/player.c
         ${GAME_SRC}/raycast.c
+        ${GAME_SRC}/time.c
 )
 
 target_include_directories(BulletCaster

@@ -34,20 +34,20 @@ bool player_init(void)
     return true;
 }
 
-void player_update(void)
+void player_update(const double dt)
 {
-    const double move_speed = 0.005;
-    const double strafe_speed = 0.005;
-    const double rot_speed = 0.003;
+    const double move_speed = 3.0;
+    const double strafe_speed = 3.0;
+    const double rot_speed = 2.0;
 
-    if (input_move_forward()) player_move(move_speed);
-    if (input_move_backward()) player_move(-move_speed);
+    if (input_move_forward()) player_move(move_speed * dt);
+    if (input_move_backward()) player_move(-move_speed * dt);
 
-    if (input_strafe_right()) player_strafe(strafe_speed);
-    if (input_strafe_left()) player_strafe(-strafe_speed);
+    if (input_strafe_right()) player_strafe(strafe_speed * dt);
+    if (input_strafe_left()) player_strafe(-strafe_speed * dt);
 
-    if (input_rotate_right()) player_rotate(rot_speed);
-    if (input_rotate_left()) player_rotate(-rot_speed);
+    if (input_rotate_right()) player_rotate(rot_speed * dt);
+    if (input_rotate_left()) player_rotate(-rot_speed * dt);
 }
 
 void player_move(const double move_speed) {

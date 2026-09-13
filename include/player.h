@@ -8,7 +8,7 @@
 #include <stdbool.h>
 
 bool player_init(void);
-void player_update(void);
+void player_update(double dt);
 
 void player_move(double move_speed);
 void player_strafe(double strafe_speed);
