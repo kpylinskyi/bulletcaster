@@ -40,3 +40,7 @@ bool input_rotate_right(void) {
     return keyboard_keys[SDL_SCANCODE_RIGHT]
         || keyboard_keys[SDL_SCANCODE_E];
 }
+
+bool input_run(void) {
+    return keyboard_keys[SDL_SCANCODE_LSHIFT];
+}

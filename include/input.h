@@ -15,5 +15,6 @@ bool input_strafe_left(void);
 bool input_strafe_right(void);
 bool input_rotate_left(void);
 bool input_rotate_right(void);
+bool input_run(void);
 
 #endif //BULLETCASTER_INPUT_H
