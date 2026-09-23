@@ -6,7 +6,7 @@
 #define BULLETCASTER_VIDEO_H
 
 #include <stdbool.h>
-#include <stdlib.h>
+#include <stdint.h>
 
 bool video_init(void);
 
