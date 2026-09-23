@@ -10,8 +10,8 @@
 bool player_init(void);
 void player_update(double dt);
 
-void player_move(double move_speed);
-void player_strafe(double strafe_speed);
+void player_move(double move_distance);
+void player_strafe(double strafe_distance);
 void player_rotate(double rot_speed);
 
 double player_get_pos_x(void);

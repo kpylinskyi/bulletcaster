@@ -10,26 +10,43 @@
 #include "input.h"
 #include "map.h"
 
-static double player_pos_x = 4.0;
-static double player_pos_y = 3.0;
-static double player_dir_x = -1.0; // Facing direction
-static double player_dir_y = 0.0;
-static double player_plane_x = 0.0;
-static double player_plane_y = 0.66; // FOV
+static double player_pos_x;
+static double player_pos_y;
+static double player_dir_x;
+static double player_dir_y;
+static double player_plane_x;
+static double player_plane_y;
+
+static const double player_half_width = 0.2;
+static const double player_half_height = 0.2;
+
+static bool player_collides_at(const double pos_x, const double pos_y) {
+    const int min_x = (int) floor(pos_x - player_half_width);
+    const int max_x = (int) floor(pos_x + player_half_width);
+    const int min_y = (int) floor(pos_y - player_half_height);
+    const int max_y = (int) floor(pos_y + player_half_height);
+
+    for (int tile_y = min_y; tile_y <= max_y; ++tile_y) {
+        for (int tile_x = min_x; tile_x <= max_x; ++tile_x)
+            if (map_get(tile_x, tile_y) != FLOOR) return true;
+    }
+
+    return false;
+}
 
 bool player_init(void)
 {
     if (!input_init()) return false;
     if (!map_init()) return false;
 
-    player_pos_x = 4.0;
-    player_pos_y = 3.0;
+    player_pos_x = 9.0;
+    player_pos_y = 6.0;
 
-    player_dir_x = -1.0;
+    player_dir_x = -1.0; // Facing direction
     player_dir_y = 0.0;
 
     player_plane_x = 0.0;
-    player_plane_y = 0.66;
+    player_plane_y = 0.66; // FOV
 
     return true;
 }
@@ -52,20 +69,20 @@ void player_update(const double dt)
     if (input_rotate_left())  player_rotate(rot_speed * dt);
 }
 
-void player_move(const double move_speed) {
-    const double new_x = player_pos_x + player_dir_x * move_speed;
-    const double new_y = player_pos_y + player_dir_y * move_speed;
+void player_move(const double move_distance) {
+    const double new_x = player_pos_x + player_dir_x * move_distance;
+    const double new_y = player_pos_y + player_dir_y * move_distance;
 
-    if (map_get( (int) new_x, (int) player_pos_y ) == FLOOR) player_pos_x = new_x;
-    if (map_get( (int) player_pos_x, (int) new_y ) == FLOOR) player_pos_y = new_y;
+    if (!player_collides_at(new_x, player_pos_y)) player_pos_x = new_x;
+    if (!player_collides_at(player_pos_x, new_y)) player_pos_y = new_y;
 }
 
-void player_strafe(const double strafe_speed) {
-    const double new_x = player_pos_x + player_plane_x * strafe_speed;
-    const double new_y = player_pos_y + player_plane_y * strafe_speed;
+void player_strafe(const double strafe_distance) {
+    const double new_x = player_pos_x + player_plane_x * strafe_distance;
+    const double new_y = player_pos_y + player_plane_y * strafe_distance;
 
-    if (map_get( (int) new_x, (int) player_pos_y ) == FLOOR) player_pos_x = new_x;
-    if (map_get( (int) player_pos_x, (int) new_y ) == FLOOR) player_pos_y = new_y;
+    if (!player_collides_at(new_x, player_pos_y)) player_pos_x = new_x;
+    if (!player_collides_at(player_pos_x, new_y)) player_pos_y = new_y;
 }
 
 void player_rotate(const double rot_speed) {
