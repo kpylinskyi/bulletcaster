@@ -2,8 +2,8 @@
 // Created by Kyrylo Pylinskyi on 25/08/2026.
 //
 
-#define GAME_WIDTH 680
-#define GAME_HEIGHT 420
+#define GAME_WIDTH 1920
+#define GAME_HEIGHT 1280
 
 #include "video.h"
 
