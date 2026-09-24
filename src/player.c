@@ -36,9 +36,6 @@ static bool player_collides_at(const double pos_x, const double pos_y) {
 
 bool player_init(void)
 {
-    if (!input_init()) return false;
-    if (!map_init()) return false;
-
     player_pos_x = 9.0;
     player_pos_y = 6.0;
 

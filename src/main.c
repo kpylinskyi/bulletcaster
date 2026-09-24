@@ -1,17 +1,25 @@
 #include <SDL3/SDL.h>
 
-#include <stdio.h>
+#include <stdlib.h>
 #include <stdbool.h>
 
 #include "time.h"
-#include "raycast.h"
+#include "input.h"
+#include "map.h"
 #include "player.h"
+#include "raycast.h"
 #include "video.h"
 
 int main(int argc, char* argv[]) {
+    (void) argc;
+    (void) argv;
+
+    int exit_code = EXIT_FAILURE;
+
     time_init();
-    if (!raycast_init()) return false;
-    if (!player_init()) return false;
+    if (!video_init()) goto cleanup;
+    if (!input_init()) goto cleanup;
+    if (!player_init()) goto cleanup;
 
     SDL_Event event;
     bool quit = false;
@@ -36,8 +44,11 @@ int main(int argc, char* argv[]) {
         raycast_render();
     }
 
+    exit_code = EXIT_SUCCESS;
+
+cleanup:
     video_teardown();
     SDL_Quit();
 
-    return 0;
+    return exit_code;
 }

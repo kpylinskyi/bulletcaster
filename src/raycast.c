@@ -9,12 +9,6 @@
 #include "player.h"
 #include "map.h"
 
-bool raycast_init(void) {
-    if (!video_init()) return false;
-
-    return true;
-}
-
 void raycast_render(void) {
     const double pos_x = player_get_pos_x();
     const double pos_y = player_get_pos_y();
