@@ -28,7 +28,7 @@ static bool player_collides_at(const double pos_x, const double pos_y) {
 
     for (int tile_y = min_y; tile_y <= max_y; ++tile_y) {
         for (int tile_x = min_x; tile_x <= max_x; ++tile_x)
-            if (map_get(tile_x, tile_y) != FLOOR) return true;
+            if (map_get(tile_x, tile_y) != 0) return true;
     }
 
     return false;
@@ -36,8 +36,8 @@ static bool player_collides_at(const double pos_x, const double pos_y) {
 
 bool player_init(void)
 {
-    player_pos_x = 9.0;
-    player_pos_y = 6.0;
+    player_pos_x = 4.0;
+    player_pos_y = 3.0;
 
     player_dir_x = -1.0; // Facing direction
     player_dir_y = 0.0;

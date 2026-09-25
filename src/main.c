@@ -9,6 +9,7 @@
 #include "player.h"
 #include "raycast.h"
 #include "video.h"
+#include "texture.h"
 
 int main(int argc, char* argv[]) {
     (void) argc;
@@ -18,6 +19,7 @@ int main(int argc, char* argv[]) {
 
     time_init();
     if (!video_init()) goto cleanup;
+    if (!texture_init()) goto cleanup;
     if (!input_init()) goto cleanup;
     if (!player_init()) goto cleanup;
 
@@ -47,6 +49,7 @@ int main(int argc, char* argv[]) {
     exit_code = EXIT_SUCCESS;
 
 cleanup:
+    texture_teardown();
     video_teardown();
     SDL_Quit();
 

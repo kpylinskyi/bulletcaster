@@ -8,6 +8,7 @@
 #include "video.h"
 #include "player.h"
 #include "map.h"
+#include "texture.h"
 
 void raycast_render(void) {
     const double pos_x = player_get_pos_x();
@@ -79,7 +80,7 @@ void raycast_render(void) {
                 side = true;
             }
 
-            if ( map_get(map_x, map_y) > FLOOR) hit = true;
+            if ( map_get(map_x, map_y) > 0) hit = true;
         }
 
         // fisheye-corrected distance
@@ -90,34 +91,38 @@ void raycast_render(void) {
 
         const int line_height = perp_wall_dist > 0 ? (int) ( screen_height / perp_wall_dist ) : screen_height;
 
-        int y_start = -line_height / 2 + screen_height / 2;
-        if ( y_start < 0) y_start = 0;
+        int draw_y_start = -line_height / 2 + screen_height / 2;
+        if ( draw_y_start < 0) draw_y_start = 0;
 
-        int y_end = line_height / 2 + screen_height / 2;
-        if ( y_end >= screen_height ) y_end = screen_height - 1;
+        int draw_y_end = line_height / 2 + screen_height / 2;
+        if ( draw_y_end >= screen_height ) draw_y_end = screen_height - 1;
 
-        // pick a color based on map_get()'s return value
+        // pick a texture id based on map_get()'s return value
+        int texture_id = map_get(map_x, map_y) - 1;
 
-        uint32_t color = 0;
+        double wall_x = side == 0 
+                        ? pos_y + perp_wall_dist * ray_dir_y 
+                        : pos_x + perp_wall_dist * ray_dir_x;
 
-        switch (map_get(map_x, map_y)) {
-            case WALL1: color = 0xFF0000FF; break; // Red
-            case WALL2: color = 0x00FF00FF; break; // Green
-            case WALL3: color = 0x0000FFFF; break; // Blue
-            case WALL4: color = 0xFFFF00FF; break; // Yellow
-            case WALL5: color = 0xFF00FFFF; break; // Magenta
-            default: color = 0; break;
+        wall_x -= floor(wall_x);
+
+        int texture_x = (int) ( wall_x * (double) TEXTURE_WIDTH );
+        if (side == 0 && ray_dir_x > 0) texture_x = TEXTURE_WIDTH - texture_x - 1;
+        if (side == 1 && ray_dir_y < 0) texture_x = TEXTURE_WIDTH - texture_x - 1;
+
+        double step = 1.0 * TEXTURE_HEIGHT / line_height;
+        double texture_pos = ( draw_y_start - screen_height / 2 + line_height ) * step;
+
+        for (int y = draw_y_start; y < draw_y_end; ++y) {
+            int texture_y = (int) texture_pos & (TEXTURE_HEIGHT - 1);
+            texture_pos += step;
+            uint32_t color = texture_get(texture_id, texture_x, texture_y);
+
+            // make color darker for y-side walls
+            if (side) color = ((color & 0xFEFEFE00u) >> 1) | (color & 0x000000FFu);
+            
+            video_draw_point(x, y, color);
         }
-
-        // make color darker for y-side walls
-
-        if (side) {
-            color = ((color & 0xFEFEFE00u) >> 1) | (color & 0x000000FFu);
-        }
-
-        // video draw vertical line
-
-        video_draw_vline(x, y_start, y_end, color);
     }
 
     video_present();
