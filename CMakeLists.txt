@@ -5,25 +5,36 @@ project(BulletCaster LANGUAGES C CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_C_STANDARD 17)
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include(FetchContent)
 
 # skip building tests and examples
 set(SDL_TEST OFF CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+# skip building shared and static libs
+set(SDL_SHARED ON CACHE BOOL "" FORCE)
+set(SDL_STATIC OFF CACHE BOOL "" FORCE)
 
 # fetch SDL3
 FetchContent_Declare(
         SDL3
         GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-        GIT_TAG release-3.4.14
+        GIT_TAG release-3.4.16
         GIT_SHALLOW TRUE
 )
 
 # make SDL3 available
 FetchContent_MakeAvailable(SDL3)
+
+FetchContent_Declare(
+        SDL3_image
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL_image.git
+        GIT_TAG release-3.4.6
+        GIT_SHALLOW TRUE
+)
+
+# make SDL3 Image available
+FetchContent_MakeAvailable(SDL3_image)
 
 set(GAME_SRC src)
 set(GAME_INCL include)
@@ -44,20 +55,31 @@ target_include_directories(BulletCaster
     ${PROJECT_SOURCE_DIR}/${GAME_INCL}
 )
 
-target_compile_options(BulletCaster PRIVATE
-        -Wall
-        -Wextra
-        -Wpedantic
-        -Wconversion
-        -Wshadow
-)
+if(NOT MSVC)
+    target_compile_options(BulletCaster PRIVATE
+            -Wall
+            -Wextra
+            -Wpedantic
+            -Wconversion
+            -Wshadow
+    )
+else()
+    target_compile_options(BulletCaster PRIVATE /W4)
+endif()
 
-target_link_libraries(BulletCaster PRIVATE SDL3::SDL3)
+target_link_libraries(BulletCaster PRIVATE SDL3::SDL3 SDL3_image::SDL3_image)
 
 if(WIN32)
     add_custom_command(TARGET BulletCaster POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_FILE:SDL3::SDL3>
+            $<TARGET_FILE:SDL3_image::SDL3_image>
             $<TARGET_FILE_DIR:BulletCaster>
     )
 endif()
+
+add_custom_command(TARGET BulletCaster POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${PROJECT_SOURCE_DIR}/assets
+        $<TARGET_FILE_DIR:BulletCaster>/assets
+)
