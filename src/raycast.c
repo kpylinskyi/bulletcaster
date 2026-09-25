@@ -111,9 +111,9 @@ void raycast_render(void) {
         if (side == 1 && ray_dir_y < 0) texture_x = TEXTURE_WIDTH - texture_x - 1;
 
         double step = 1.0 * TEXTURE_HEIGHT / line_height;
-        double texture_pos = ( draw_y_start - screen_height / 2 + line_height ) * step;
+        double texture_pos = ( draw_y_start - (double) screen_height / 2 + (double) line_height / 2 ) * step;
 
-        for (int y = draw_y_start; y < draw_y_end; ++y) {
+        for (int y = draw_y_start; y <= draw_y_end; ++y) {
             int texture_y = (int) texture_pos & (TEXTURE_HEIGHT - 1);
             texture_pos += step;
             uint32_t color = texture_get(texture_id, texture_x, texture_y);
