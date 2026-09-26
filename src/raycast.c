@@ -116,7 +116,7 @@ void raycast_render(void) {
         for (int y = draw_y_start; y <= draw_y_end; ++y) {
             int texture_y = (int) texture_pos & (TEXTURE_HEIGHT - 1);
             texture_pos += step;
-            uint32_t color = texture_get(texture_id, texture_x, texture_y);
+            uint32_t color = texture_get_wall(texture_id, texture_x, texture_y);
 
             // make color darker for y-side walls
             if (side) color = ((color & 0xFEFEFE00u) >> 1) | (color & 0x000000FFu);
