@@ -9,9 +9,9 @@
 
 #include "SDL3_image/SDL_image.h"
 
-static uint32_t* wall_textures[WALL_TEXTURE_COUNT] = {NULL};
+static uint32_t* wall_textures[TILE_TEXTURE_COUNT] = {NULL};
 
-static const char* wall_texture_paths[WALL_TEXTURE_COUNT] = {
+static const char* wall_texture_paths[TILE_TEXTURE_COUNT] = {
     "assets/LAB/wall/tile000.png",
     "assets/LAB/wall/tile065.png",
     "assets/LAB/wall/tile066.png",
@@ -47,14 +47,14 @@ static bool load_texture(const int index, const char *path) {
         return false;
     }
 
-    if (converted->w != TEXTURE_WIDTH || converted->h != TEXTURE_HEIGHT) {
+    if (converted->w != TILE_TEXTURE_WIDTH || converted->h != TILE_TEXTURE_HEIGHT) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "'%s' is %dx%d, expected %dx%d\n",
-                path, converted->w, converted->h, TEXTURE_WIDTH, TEXTURE_HEIGHT);
+                path, converted->w, converted->h, TILE_TEXTURE_WIDTH, TILE_TEXTURE_HEIGHT);
         SDL_DestroySurface(converted);
         return false;
     }
 
-    wall_textures[index] = (uint32_t*) malloc(TEXTURE_WIDTH * TEXTURE_HEIGHT * sizeof(uint32_t));
+    wall_textures[index] = (uint32_t*) malloc(TILE_TEXTURE_WIDTH * TILE_TEXTURE_HEIGHT * sizeof(uint32_t));
     if ( !wall_textures[index] ) {
         SDL_LogError(
             SDL_LOG_CATEGORY_APPLICATION,
@@ -64,29 +64,29 @@ static bool load_texture(const int index, const char *path) {
         return false;
     }
 
-    memcpy(wall_textures[index], converted->pixels, TEXTURE_WIDTH * TEXTURE_HEIGHT * sizeof(uint32_t));
+    memcpy(wall_textures[index], converted->pixels, TILE_TEXTURE_WIDTH * TILE_TEXTURE_HEIGHT * sizeof(uint32_t));
     SDL_DestroySurface(converted);
     return true;
 }
 
 bool texture_init(void) {
-    for (int i = 0; i < WALL_TEXTURE_COUNT; ++i) {
+    for (int i = 0; i < TILE_TEXTURE_COUNT; ++i) {
         if (!load_texture(i, wall_texture_paths[i])) return false;
     }
     return true;
 }
 
 void texture_teardown(void) {
-    for ( int i = 0; i < WALL_TEXTURE_COUNT; ++i ) {
+    for ( int i = 0; i < TILE_TEXTURE_COUNT; ++i ) {
         free(wall_textures[i]);
         wall_textures[i] = NULL;
     }
 }
 
-uint32_t texture_get_wall(const int id, const int x, const int y) {
-    if (id < 0 || id >= WALL_TEXTURE_COUNT) {
+uint32_t texture_get_tile(const int id, const int x, const int y) {
+    if (id < 0 || id >= TILE_TEXTURE_COUNT) {
         return 0xFF00FFFFu; // bright magenta missing texture
     }
 
-    return wall_textures[id][TEXTURE_WIDTH * y + x];
+    return wall_textures[id][TILE_TEXTURE_WIDTH * y + x];
 }
