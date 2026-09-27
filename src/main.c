@@ -43,7 +43,7 @@ int main(int argc, char* argv[]) {
 
         player_update(dt);
 
-        raycast_render();
+        raycast_render_wall();
     }
 
     exit_code = EXIT_SUCCESS;
