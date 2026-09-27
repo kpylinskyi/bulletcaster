@@ -23,12 +23,11 @@ static const char* wall_texture_paths[TILE_TEXTURE_COUNT] = {
 };
 
 static uint32_t texture_color(
-    const SDL_PixelFormatDetails *format,
     const uint8_t red,
     const uint8_t green,
     const uint8_t blue
 ) {
-    return SDL_MapRGBA(format, NULL, red, green, blue, 255);
+    return SDL_MapRGBA(SDL_GetPixelFormatDetails(SDL_PIXELFORMAT_RGBA8888), NULL, red, green, blue, 255);
 }
 
 static bool load_texture(const int index, const char *path) {
@@ -85,7 +84,7 @@ void texture_teardown(void) {
 
 uint32_t texture_get_tile(const int id, const int x, const int y) {
     if (id < 0 || id >= TILE_TEXTURE_COUNT) {
-        return 0xFF00FFFFu; // bright magenta missing texture
+        return texture_color(255, 0, 205); // bright magenta missing texture
     }
 
     return wall_textures[id][TILE_TEXTURE_WIDTH * y + x];
