@@ -6,11 +6,43 @@
 
 #include "SDL3/SDL.h"
 
+static bool quit = false;
 static const bool *keyboard_keys;
+static float mouse_delta_x;
+static float mouse_delta_y;
 
 bool input_init(void) {
     keyboard_keys = SDL_GetKeyboardState(NULL);
     return keyboard_keys != NULL;
+}
+
+void input_handle_event(SDL_Event *event) {
+    while (SDL_PollEvent(event)) {
+        switch (event->type) {
+            case SDL_EVENT_QUIT:
+                quit = true;
+                break;
+
+            case SDL_EVENT_KEY_DOWN:
+                SDL_LogInfo(
+                    SDL_LOG_CATEGORY_INPUT,
+                    "Key down: %s",
+                    SDL_GetKeyName(event->key.key)
+                );
+                break;
+
+            case SDL_EVENT_MOUSE_MOTION:
+                mouse_delta_x = -event->motion.xrel;
+                mouse_delta_y = -event->motion.yrel;
+                break;
+            default:
+                break;
+        }
+    }
+}
+
+bool input_quit(void) {
+    return quit;
 }
 
 bool input_move_forward(void) {
@@ -43,4 +75,17 @@ bool input_rotate_right(void) {
 
 bool input_run(void) {
     return keyboard_keys[SDL_SCANCODE_LSHIFT];
+}
+
+float input_get_mouse_delta_x(void) {
+    return mouse_delta_x;
+}
+
+float input_get_mouse_delta_y(void) {
+    return mouse_delta_y;
+}
+
+void input_reset_mouse_deltas(void) {
+    mouse_delta_x = 0.0f;
+    mouse_delta_y = 0.0f;
 }

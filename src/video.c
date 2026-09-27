@@ -39,6 +39,8 @@ bool video_init(void) {
         goto fail;
     }
 
+    SDL_SetWindowRelativeMouseMode(window, true);
+
     renderer = SDL_CreateRenderer(window, NULL);
     if (!renderer) {
         SDL_LogError(

@@ -24,24 +24,15 @@ int main(int argc, char* argv[]) {
     if (!player_init()) goto cleanup;
 
     SDL_Event event;
-    bool quit = false;
 
-    while (!quit) {
+    while (!input_quit()) {
         const double dt = time_tick();
 
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_EVENT_QUIT)
-                quit = true;
-
-            if (event.type == SDL_EVENT_KEY_DOWN)
-                SDL_LogInfo(
-                    SDL_LOG_CATEGORY_INPUT,
-                    "Key down: %s",
-                    SDL_GetKeyName(event.key.key)
-                );
-        }
+        input_handle_event(&event);
 
         player_update(dt);
+
+        input_reset_mouse_deltas();
 
         raycast_render();
     }

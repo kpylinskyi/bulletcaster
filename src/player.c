@@ -53,6 +53,7 @@ void player_update(const double dt)
     const double base_speed = 3.0;
     const double run_multiplier = 2.0;
     const double rot_speed = 2.0;
+    const double mouse_sensitivity = 0.002;
 
     const double speed = input_run() ? base_speed * run_multiplier : base_speed;
 
@@ -64,6 +65,9 @@ void player_update(const double dt)
 
     if (input_rotate_right()) player_rotate(-rot_speed * dt);
     if (input_rotate_left())  player_rotate(rot_speed * dt);
+
+    // mouse
+    player_rotate(input_get_mouse_delta_x() * mouse_sensitivity);
 }
 
 void player_move(const double move_distance) {
