@@ -16,9 +16,14 @@ static double player_dir_x;
 static double player_dir_y;
 static double player_plane_x;
 static double player_plane_y;
+static double player_bob_phase;
+static double player_bob_offset;
 
 static const double player_half_width = 0.2;
 static const double player_half_height = 0.2;
+static const double player_bob_amplitude = 6.0;
+static const double player_bob_stride_length = 1.4;
+static const double player_bob_damping = 10.0;
 
 static bool player_collides_at(const double pos_x, const double pos_y) {
     const int min_x = (int) floor(pos_x - player_half_width);
@@ -45,6 +50,9 @@ bool player_init(void)
     player_plane_x = 0.0;
     player_plane_y = 0.66; // FOV
 
+    player_bob_phase = 0.0;
+    player_bob_offset = 0.0;
+
     return true;
 }
 
@@ -57,6 +65,9 @@ void player_update(const double dt)
 
     const double speed = input_run() ? base_speed * run_multiplier : base_speed;
 
+    const double old_pos_x = player_pos_x;
+    const double old_pos_y = player_pos_y;
+
     if (input_move_forward())  player_move(speed * dt);
     if (input_move_backward()) player_move(-speed * dt);
 
@@ -68,6 +79,18 @@ void player_update(const double dt)
 
     // mouse
     player_rotate(input_get_mouse_delta_x() * mouse_sensitivity);
+
+    const double distance_moved = hypot(
+        player_pos_x - old_pos_x,
+        player_pos_y - old_pos_y
+    );
+
+    if (distance_moved > 0.0) {
+        player_bob_phase += distance_moved * 6.283185307179586 / player_bob_stride_length;
+        player_bob_offset = sin(player_bob_phase) * player_bob_amplitude;
+    } else {
+        player_bob_offset *= exp(-player_bob_damping * dt);
+    }
 }
 
 void player_move(const double move_distance) {
@@ -125,6 +148,10 @@ double player_get_plane_x(void) {
 
 double player_get_plane_y(void) {
     return player_plane_y;
+}
+
+double player_get_bob_offset(void) {
+    return player_bob_offset;
 }
 
 void player_dump(void) {

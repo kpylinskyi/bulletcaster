@@ -16,6 +16,7 @@ typedef struct {
     double dir_x, dir_y;
     double plane_x, plane_y;
     int screen_width, screen_height;
+    int horizon_y;
 } RenderContext;
 
 typedef struct {
@@ -67,6 +68,7 @@ static RenderContext get_render_context(void) {
     ctx.plane_y = player_get_plane_y();
     ctx.screen_width = video_get_width();
     ctx.screen_height = video_get_height();
+    ctx.horizon_y = ctx.screen_height / 2 + (int)lround(player_get_bob_offset());
     return ctx;
 }
 
@@ -148,10 +150,10 @@ static WallProjection calculate_wall_projection(const WallHit *hit, const Render
     WallProjection proj;
     proj.line_height = hit->distance > 0 ? (int)(ctx->screen_height / hit->distance) : ctx->screen_height;
 
-    proj.draw_start = -proj.line_height / 2 + ctx->screen_height / 2;
+    proj.draw_start = -proj.line_height / 2 + ctx->horizon_y;
     if (proj.draw_start < 0) proj.draw_start = 0;
 
-    proj.draw_end = proj.line_height / 2 + ctx->screen_height / 2;
+    proj.draw_end = proj.line_height / 2 + ctx->horizon_y;
     if (proj.draw_end >= ctx->screen_height) proj.draw_end = ctx->screen_height - 1;
 
     return proj;
@@ -159,7 +161,7 @@ static WallProjection calculate_wall_projection(const WallHit *hit, const Render
 
 static void draw_wall_column(const int screen_x, const RenderContext *ctx,  const WallHit *hit, const WallProjection *proj) {
     const double step = 1.0 * TILE_TEXTURE_HEIGHT / proj->line_height;
-    double texture_pos = (proj->draw_start - (double)ctx->screen_height / 2 + (double)proj->line_height / 2) * step;
+    double texture_pos = (proj->draw_start - (double)ctx->horizon_y + (double)proj->line_height / 2) * step;
 
     for (int y = proj->draw_start; y <= proj->draw_end; ++y) {
         const int texture_y = (int)texture_pos & (TILE_TEXTURE_HEIGHT - 1);
@@ -168,7 +170,7 @@ static void draw_wall_column(const int screen_x, const RenderContext *ctx,  cons
 
         // make color darker for y-side walls
         if (hit->side) color = get_darker_color(color);
-        
+
         video_draw_point(screen_x, y, color);
     }
 }
@@ -188,22 +190,14 @@ static FloorRays calculate_floor_rays(const RenderContext *ctx) {
 static FloorRow calculate_floor_row(int y, const RenderContext *ctx, const FloorRays *rays) {
     FloorRow row;
 
-    // current y position compared to the center of the screen (the horizon)
-    const int p = y - ctx->screen_height / 2;
-    if (p == 0) {
-        row.step_x = 0.0;
-        row.step_y = 0.0;
-        row.world_x = ctx->pos_x;
-        row.world_y = ctx->pos_y;
-        return row;
-    }
+    const double p = (double)y + 0.5 - ctx->horizon_y;
 
     // vertical position of the camera
     const double pos_z = 0.5 * ctx->screen_height;
 
     // Horizontal distance from the camera to the floor for the current row.
     // 0.5 is the z position exactly in the middle between floor and ceiling.
-    const double row_distance = pos_z / p;
+    const double row_distance = pos_z / fabs(p);
 
     // calculate the real world step vector we have to add for each x (parallel to camera plane)
     // adding step by step avoids multiplications with a weight in the inner loop
@@ -217,7 +211,7 @@ static FloorRow calculate_floor_row(int y, const RenderContext *ctx, const Floor
     return row;
 }
 
-static void draw_floor_and_ceiling(int x, int y, FloorRow *row) {
+static void draw_floor_or_ceiling(int x, int y, FloorRow *row, const bool is_ceiling) {
     // the cell coord is simply got from the integer parts of floorX and floorY
     const int cell_x = (int) floor(row->world_x);
     const int cell_y = (int) floor(row->world_y);
@@ -230,18 +224,10 @@ static void draw_floor_and_ceiling(int x, int y, FloorRow *row) {
     row->world_y += row->step_y;
 
     // choose texture and draw the pixel
-    const int floor_texture = 1;
-    const int ceiling_texture = 0;
-
-    // floor
-    uint32_t color = texture_get_tile(floor_texture, tx, ty);
+    const int texture_id = is_ceiling ? 0 : 1;
+    uint32_t color = texture_get_tile(texture_id, tx, ty);
     color = get_darker_color(color);
     video_draw_point(x, y, color);
-
-    // ceiling (symmetrical, at screenHeight - y - 1 instead of y)
-    color = texture_get_tile(ceiling_texture, tx, ty);
-    color = get_darker_color(color);
-    video_draw_point(x, video_get_height() - y - 1, color);
 }
 
 void raycast_render(void) {
@@ -275,11 +261,11 @@ void raycast_render_floor_ceiling(void) {
     const RenderContext context = get_render_context();
     const FloorRays floor_rays = calculate_floor_rays(&context);
 
-    for (int y = context.screen_height / 2; y < context.screen_height; ++y) {
+    for (int y = 0; y < context.screen_height; ++y) {
         FloorRow floor_row = calculate_floor_row(y, &context, &floor_rays);
 
         for (int x = 0; x < context.screen_width; ++x) {
-            draw_floor_and_ceiling(x, y, &floor_row);
+            draw_floor_or_ceiling(x, y, &floor_row, y < context.horizon_y);
         }
     }
 }
