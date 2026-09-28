@@ -18,12 +18,17 @@ static double player_plane_x;
 static double player_plane_y;
 static double player_bob_phase;
 static double player_bob_offset;
+static double player_tilt_offset;
 
 static const double player_half_width = 0.2;
 static const double player_half_height = 0.2;
-static const double player_bob_amplitude = 6.0;
+static const double player_bob_amplitude_max = 6.0;
+static const double player_bob_amplitude_min = 4.0;
 static const double player_bob_stride_length = 1.4;
 static const double player_bob_damping = 10.0;
+static const double player_tilt_amplitude_max = 0.005;
+static const double player_tilt_amplitude_min = 0.001;
+static const double player_tilt_damping = 10.0;
 
 static bool player_collides_at(const double pos_x, const double pos_y) {
     const int min_x = (int) floor(pos_x - player_half_width);
@@ -53,11 +58,15 @@ bool player_init(void)
     player_bob_phase = 0.0;
     player_bob_offset = 0.0;
 
+    player_tilt_offset = 0.0;
+
     return true;
 }
 
 void player_update(const double dt)
 {
+    const float rand_t = SDL_randf();
+
     const double base_speed = 3.0;
     const double run_multiplier = 2.0;
     const double rot_speed = 2.0;
@@ -87,9 +96,13 @@ void player_update(const double dt)
 
     if (distance_moved > 0.0) {
         player_bob_phase += distance_moved * 6.283185307179586 / player_bob_stride_length;
-        player_bob_offset = sin(player_bob_phase) * player_bob_amplitude;
+        player_bob_offset = sin(player_bob_phase) *
+            player_bob_amplitude_min + (double) rand_t * ( player_bob_amplitude_max - player_bob_amplitude_min );
+        player_tilt_offset = cos(player_bob_phase) *
+            player_tilt_amplitude_min + (double) rand_t * ( player_tilt_amplitude_max - player_tilt_amplitude_min );
     } else {
         player_bob_offset *= exp(-player_bob_damping * dt);
+        player_tilt_offset *= exp(-player_tilt_damping * dt);
     }
 }
 
@@ -152,6 +165,10 @@ double player_get_plane_y(void) {
 
 double player_get_bob_offset(void) {
     return player_bob_offset;
+}
+
+double player_get_tilt_offset(void) {
+    return player_tilt_offset;
 }
 
 void player_dump(void) {

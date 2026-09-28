@@ -24,6 +24,7 @@ double player_get_plane_x(void);
 double player_get_plane_y(void);
 
 double player_get_bob_offset(void);
+double player_get_tilt_offset(void);
 
 void player_dump(void);
 void player_dump_map(void);

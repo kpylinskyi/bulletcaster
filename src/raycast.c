@@ -236,6 +236,9 @@ void raycast_render(void) {
     raycast_render_floor_ceiling();
     raycast_render_wall();
 
+    video_apply_roll(player_get_tilt_offset());
+    video_apply_shear(player_get_tilt_offset());
+
     video_present();
 }
 

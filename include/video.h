@@ -9,13 +9,17 @@
 #include <stdint.h>
 
 bool video_init(void);
+void video_teardown(void);
 
 void video_clear(void);
+void video_present(void);
+
+void video_apply_shear(double shear_amount);
+void video_apply_roll(double roll_angle);
+
 void video_draw_point(int x_pos, int y_pos, uint32_t color);
 void video_draw_vline(int x_pos, int y_start, int y_end, uint32_t color);
 void video_draw_rect(int x_pos, int y_pos, int width, int height, uint32_t color);
-void video_present(void);
-void video_teardown(void);
 
 int video_get_width(void);
 int video_get_height(void);
