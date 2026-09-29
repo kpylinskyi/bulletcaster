@@ -36,6 +36,16 @@ FetchContent_Declare(
 # make SDL3 Image available
 FetchContent_MakeAvailable(SDL3_image)
 
+FetchContent_Declare(
+        SDL3_mixer
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL_mixer.git
+        GIT_TAG release-3.2.4
+        GIT_SHALLOW TRUE
+)
+
+# make SDL3 Mixer available
+FetchContent_MakeAvailable(SDL3_mixer)
+
 set(GAME_SRC src)
 set(GAME_INCL include)
 
@@ -68,13 +78,14 @@ else()
     target_compile_options(BulletCaster PRIVATE /W4)
 endif()
 
-target_link_libraries(BulletCaster PRIVATE SDL3::SDL3 SDL3_image::SDL3_image)
+target_link_libraries(BulletCaster PRIVATE SDL3::SDL3 SDL3_image::SDL3_image SDL3_mixer::SDL3_mixer)
 
 if(WIN32)
     add_custom_command(TARGET BulletCaster POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_FILE:SDL3::SDL3>
             $<TARGET_FILE:SDL3_image::SDL3_image>
+            $<TARGET_FILE:SDL3_mixer::SDL3_mixer>
             $<TARGET_FILE_DIR:BulletCaster>
     )
 endif()
