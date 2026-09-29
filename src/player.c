@@ -19,16 +19,21 @@ static double player_plane_y;
 static double player_bob_phase;
 static double player_bob_offset;
 static double player_tilt_offset;
+static double player_pitch_offset;
 
 static const double player_half_width = 0.2;
 static const double player_half_height = 0.2;
+
 static const double player_bob_amplitude_max = 6.0;
-static const double player_bob_amplitude_min = 4.0;
+static const double player_bob_amplitude_min = 5.0;
 static const double player_bob_stride_length = 1.4;
 static const double player_bob_damping = 10.0;
-static const double player_tilt_amplitude_max = 0.005;
+
+static const double player_tilt_amplitude_max = 0.004;
 static const double player_tilt_amplitude_min = 0.001;
 static const double player_tilt_damping = 10.0;
+
+static const double player_pitch_max = 0.698;
 
 static bool player_collides_at(const double pos_x, const double pos_y) {
     const int min_x = (int) floor(pos_x - player_half_width);
@@ -60,6 +65,8 @@ bool player_init(void)
 
     player_tilt_offset = 0.0;
 
+    player_pitch_offset = 0.0;
+
     return true;
 }
 
@@ -88,6 +95,9 @@ void player_update(const double dt)
 
     // mouse
     player_rotate(input_get_mouse_delta_x() * mouse_sensitivity);
+    player_pitch_offset += input_get_mouse_delta_y() * mouse_sensitivity;
+    player_pitch_offset = player_pitch_offset > player_pitch_max ? player_pitch_max
+                            : player_pitch_offset < -player_pitch_max ? -player_pitch_max : player_pitch_offset;
 
     const double distance_moved = hypot(
         player_pos_x - old_pos_x,
@@ -96,10 +106,14 @@ void player_update(const double dt)
 
     if (distance_moved > 0.0) {
         player_bob_phase += distance_moved * 6.283185307179586 / player_bob_stride_length;
-        player_bob_offset = sin(player_bob_phase) *
-            player_bob_amplitude_min + (double) rand_t * ( player_bob_amplitude_max - player_bob_amplitude_min );
-        player_tilt_offset = cos(player_bob_phase) *
-            player_tilt_amplitude_min + (double) rand_t * ( player_tilt_amplitude_max - player_tilt_amplitude_min );
+
+        const double bob_amplitude = input_run() ? player_bob_amplitude_max
+            : player_bob_amplitude_min + (double) rand_t * ( player_bob_amplitude_max - player_bob_amplitude_min );
+        const double tilt_amplitude = input_run() ? player_tilt_amplitude_max
+            : player_tilt_amplitude_min + (double) rand_t * ( player_tilt_amplitude_max - player_tilt_amplitude_min );
+
+        player_bob_offset = sin(player_bob_phase) * bob_amplitude;
+        player_tilt_offset = cos(player_bob_phase) * tilt_amplitude;
     } else {
         player_bob_offset *= exp(-player_bob_damping * dt);
         player_tilt_offset *= exp(-player_tilt_damping * dt);
@@ -169,6 +183,10 @@ double player_get_bob_offset(void) {
 
 double player_get_tilt_offset(void) {
     return player_tilt_offset;
+}
+
+double player_get_pitch_offset(void) {
+    return player_pitch_offset;
 }
 
 void player_dump(void) {

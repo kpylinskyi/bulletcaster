@@ -15,7 +15,9 @@ typedef struct {
     double pos_x, pos_y;
     double dir_x, dir_y;
     double plane_x, plane_y;
+    double pitch;
     int screen_width, screen_height;
+    double focal_length;
     int horizon_y;
 } RenderContext;
 
@@ -66,9 +68,13 @@ static RenderContext get_render_context(void) {
     ctx.dir_y = player_get_dir_y();
     ctx.plane_x = player_get_plane_x();
     ctx.plane_y = player_get_plane_y();
+    ctx.pitch = player_get_pitch_offset();
     ctx.screen_width = video_get_width();
     ctx.screen_height = video_get_height();
-    ctx.horizon_y = ctx.screen_height / 2 + (int)lround(player_get_bob_offset());
+    ctx.focal_length = ctx.screen_width / (2 * hypot(ctx.plane_x, ctx.plane_y));
+    ctx.horizon_y = ctx.screen_height / 2
+                    + (int) lround(ctx.focal_length * tan(ctx.pitch))
+                    + (int) lround(player_get_bob_offset());
     return ctx;
 }
 
