@@ -7,6 +7,7 @@
 #include "input.h"
 #include "map.h"
 #include "player.h"
+#include "rand.h"
 #include "raycast.h"
 #include "video.h"
 #include "texture.h"
@@ -18,6 +19,8 @@ int main(int argc, char* argv[]) {
     int exit_code = EXIT_FAILURE;
 
     time_init();
+    rand_seed();
+
     if (!video_init()) goto cleanup;
     if (!texture_init()) goto cleanup;
     if (!input_init()) goto cleanup;

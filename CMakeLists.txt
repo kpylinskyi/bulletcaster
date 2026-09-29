@@ -48,6 +48,7 @@ add_executable(BulletCaster
         ${GAME_SRC}/raycast.c
         ${GAME_SRC}/time.c
         ${GAME_SRC}/texture.c
+        ${GAME_SRC}/rand.c
 )
 
 target_include_directories(BulletCaster

@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <math.h>
 
+#include "mathutil.h"
+#include "rand.h"
 #include "input.h"
 #include "map.h"
 
@@ -72,8 +74,6 @@ bool player_init(void)
 
 void player_update(const double dt)
 {
-    const float rand_t = SDL_randf();
-
     const double base_speed = 3.0;
     const double run_multiplier = 2.0;
     const double rot_speed = 2.0;
@@ -96,8 +96,7 @@ void player_update(const double dt)
     // mouse
     player_rotate(input_get_mouse_delta_x() * mouse_sensitivity);
     player_pitch_offset += input_get_mouse_delta_y() * mouse_sensitivity;
-    player_pitch_offset = player_pitch_offset > player_pitch_max ? player_pitch_max
-                            : player_pitch_offset < -player_pitch_max ? -player_pitch_max : player_pitch_offset;
+    player_pitch_offset = CLAMP(player_pitch_offset, -player_pitch_max, player_pitch_max);
 
     const double distance_moved = hypot(
         player_pos_x - old_pos_x,
@@ -108,9 +107,9 @@ void player_update(const double dt)
         player_bob_phase += distance_moved * 6.283185307179586 / player_bob_stride_length;
 
         const double bob_amplitude = input_run() ? player_bob_amplitude_max
-            : player_bob_amplitude_min + (double) rand_t * ( player_bob_amplitude_max - player_bob_amplitude_min );
+            : RAND_RANGE(player_bob_amplitude_min, player_bob_amplitude_max);
         const double tilt_amplitude = input_run() ? player_tilt_amplitude_max
-            : player_tilt_amplitude_min + (double) rand_t * ( player_tilt_amplitude_max - player_tilt_amplitude_min );
+            : RAND_RANGE(player_tilt_amplitude_min, player_tilt_amplitude_max);
 
         player_bob_offset = sin(player_bob_phase) * bob_amplitude;
         player_tilt_offset = cos(player_bob_phase) * tilt_amplitude;

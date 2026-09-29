@@ -8,7 +8,7 @@
 #include "video.h"
 #include "player.h"
 #include "map.h"
-
+#include "mathutil.h"
 #include "texture.h"
 
 typedef struct {
@@ -156,11 +156,11 @@ static WallProjection calculate_wall_projection(const WallHit *hit, const Render
     WallProjection proj;
     proj.line_height = hit->distance > 0 ? (int)(ctx->screen_height / hit->distance) : ctx->screen_height;
 
-    proj.draw_start = -proj.line_height / 2 + ctx->horizon_y;
-    if (proj.draw_start < 0) proj.draw_start = 0;
+    const int draw_start = -proj.line_height / 2 + ctx->horizon_y;
+    const int draw_end = proj.line_height / 2 + ctx->horizon_y;
 
-    proj.draw_end = proj.line_height / 2 + ctx->horizon_y;
-    if (proj.draw_end >= ctx->screen_height) proj.draw_end = ctx->screen_height - 1;
+    proj.draw_start = CLAMP(draw_start, 0, ctx->screen_height - 1);
+    proj.draw_end = CLAMP(draw_end, 0, ctx->screen_height - 1);
 
     return proj;
 }
