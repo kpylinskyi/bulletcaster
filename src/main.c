@@ -3,9 +3,8 @@
 #include <stdlib.h>
 #include <stdbool.h>
 
-#include "time.h"
+#include "clock.h"
 #include "input.h"
-#include "map.h"
 #include "player.h"
 #include "rand.h"
 #include "raycast.h"
@@ -21,7 +20,7 @@ int main(int argc, char* argv[]) {
 
     int exit_code = EXIT_FAILURE;
 
-    time_init();
+    clock_init();
     rand_seed();
 
     if (!audio_init()) goto cleanup;
@@ -35,7 +34,7 @@ int main(int argc, char* argv[]) {
     SDL_Event event;
 
     while (!input_quit()) {
-        const double dt = time_tick();
+        const double dt = clock_tick();
 
         input_handle_event(&event);
 

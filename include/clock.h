@@ -5,7 +5,7 @@
 #ifndef BULLETCASTER_TIME_H
 #define BULLETCASTER_TIME_H
 
-void time_init(void);
-double time_tick(void);
+void clock_init(void);
+double clock_tick(void);
 
 #endif //BULLETCASTER_TIME_H
