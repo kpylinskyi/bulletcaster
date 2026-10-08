@@ -11,6 +11,8 @@
 bool video_init(void);
 void video_teardown(void);
 
+void video_set_mouse_relative_mode(bool enabled);
+
 void video_clear(void);
 void video_present(void);
 

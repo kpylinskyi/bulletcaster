@@ -13,6 +13,8 @@
 #include "texture.h"
 #include "audio.h"
 
+static bool relative_mouse_enabled = true;
+
 int main(int argc, char* argv[]) {
     (void) argc;
     (void) argv;
@@ -35,9 +37,17 @@ int main(int argc, char* argv[]) {
 
         input_handle_event(&event);
 
-        player_update(dt);
+        const bool should_enable_relative_mouse = !input_pause();
+        if (relative_mouse_enabled != should_enable_relative_mouse) {
+            video_set_mouse_relative_mode(should_enable_relative_mouse);
+            relative_mouse_enabled = should_enable_relative_mouse;
+        }
 
-        raycast_render();
+        if (!input_pause()) {
+            player_update(dt);
+
+            raycast_render();
+        }
     }
 
     exit_code = EXIT_SUCCESS;

@@ -42,8 +42,6 @@ bool video_init(void) {
         goto fail;
     }
 
-    SDL_SetWindowRelativeMouseMode(window, true);
-
     renderer = SDL_CreateRenderer(window, NULL);
     if (!renderer) {
         SDL_LogError(
@@ -104,6 +102,10 @@ fail:
     video_teardown();
 
     return false;
+}
+
+void video_set_mouse_relative_mode(const bool enabled) {
+    SDL_SetWindowRelativeMouseMode(window, enabled);
 }
 
 void video_clear(void) {

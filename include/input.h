@@ -14,6 +14,7 @@ bool input_init(void);
 void input_handle_event(SDL_Event *event);
 
 bool input_quit(void);
+bool input_pause(void);
 
 bool input_move_forward(void);
 bool input_move_backward(void);

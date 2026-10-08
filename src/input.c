@@ -7,6 +7,7 @@
 #include "SDL3/SDL.h"
 
 static bool quit = false;
+static bool pause = false;
 static const bool *keyboard_keys;
 static float mouse_delta_x;
 static float mouse_delta_y;
@@ -29,12 +30,20 @@ void input_handle_event(SDL_Event *event) {
                     "Key down: %s",
                     SDL_GetKeyName(event->key.key)
                 );
+
+                if (!event->key.repeat && event->key.scancode == SDL_SCANCODE_ESCAPE) {
+                    pause = !pause;
+                }
+
                 break;
 
             case SDL_EVENT_MOUSE_MOTION:
+                if ( input_pause() ) break;
+
                 mouse_delta_x += -event->motion.xrel;
                 mouse_delta_y += -event->motion.yrel;
                 break;
+
             default:
                 break;
         }
@@ -43,6 +52,10 @@ void input_handle_event(SDL_Event *event) {
 
 bool input_quit(void) {
     return quit;
+}
+
+bool input_pause(void) {
+    return pause;
 }
 
 bool input_move_forward(void) {
