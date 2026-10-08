@@ -21,6 +21,7 @@ typedef struct {
         double bob_phase;
         double bob_offset;
         double tilt_offset;
+        double shear_offset;
     } movement;
     double pitch_offset;
 } PlayerState;
@@ -36,6 +37,8 @@ typedef struct {
     double tilt_amplitude_max;
     double tilt_amplitude_min;
     double tilt_damping;
+    double shear_amplitude_max;
+    double shear_amplitude_min;
     double pitch_max;
     double base_speed;
     double run_multiplier;
@@ -56,6 +59,8 @@ static const PlayerConfig player_config = {
     .tilt_amplitude_max = 0.004,
     .tilt_amplitude_min = 0.001,
     .tilt_damping = 10.0,
+    .shear_amplitude_max = 0.004,
+    .shear_amplitude_min = 0.001,
     .pitch_max = 0.698,
     .base_speed = 3.0,
     .run_multiplier = 2.0,
@@ -88,6 +93,7 @@ bool player_init(void)
             .bob_phase = 0.0,
             .bob_offset = 0.0,
             .tilt_offset = 0.0,
+            .shear_offset = 0.0,
         },
         .pitch_offset = 0.0,
     };
@@ -176,9 +182,12 @@ void player_bob(const double previous_x, const double previous_y, const double d
             : RAND_RANGE(player_config.bob_amplitude_min, player_config.bob_amplitude_max);
         const double tilt_amplitude = input_run() ? player_config.tilt_amplitude_max
             : RAND_RANGE(player_config.tilt_amplitude_min, player_config.tilt_amplitude_max);
+        const double shear_amplitude = input_run() ? player_config.shear_amplitude_max
+            : RAND_RANGE(player_config.shear_amplitude_min, player_config.shear_amplitude_max);
 
         player_state.movement.bob_offset = sin(player_state.movement.bob_phase) * bob_amplitude;
         player_state.movement.tilt_offset = cos(player_state.movement.bob_phase) * tilt_amplitude;
+        player_state.movement.shear_offset = cos(player_state.movement.bob_phase) * shear_amplitude;
     } else {
         player_state.movement.idle_phase += TAU * dt / 4.0;  // one breath every 4 seconds
         player_state.movement.bob_offset =
@@ -216,6 +225,10 @@ double player_get_bob_offset(void) {
 
 double player_get_tilt_offset(void) {
     return player_state.movement.tilt_offset;
+}
+
+double player_get_shear_offset(void) {
+    return player_state.movement.shear_offset;
 }
 
 double player_get_pitch_offset(void) {
