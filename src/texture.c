@@ -4,9 +4,12 @@
 
 #include "texture.h"
 
+#include <string.h>
 #include <stdlib.h>
+
 #include <SDL3/SDL.h>
 
+#include "mathutil.h"
 #include "SDL3_image/SDL_image.h"
 
 static uint32_t* wall_textures[TILE_TEXTURE_COUNT] = {NULL};
@@ -87,5 +90,8 @@ uint32_t texture_get_tile(const int id, const int x, const int y) {
         return texture_color(255, 0, 205); // bright magenta missing texture
     }
 
-    return wall_textures[id][TILE_TEXTURE_WIDTH * y + x];
+    const int tx = x & ( TILE_TEXTURE_WIDTH - 1 );
+    const int ty = y & ( TILE_TEXTURE_HEIGHT - 1 );
+
+    return wall_textures[id][TILE_TEXTURE_WIDTH * ty + tx];
 }
