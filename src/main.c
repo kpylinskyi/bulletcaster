@@ -30,6 +30,8 @@ int main(int argc, char* argv[]) {
     if (!input_init()) goto cleanup;
     if (!player_init()) goto cleanup;
 
+    video_set_mouse_relative_mode(true);
+
     SDL_Event event;
 
     while (!input_quit()) {
