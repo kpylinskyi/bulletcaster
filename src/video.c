@@ -224,6 +224,10 @@ void video_teardown(void) {
     if ( scratch_framebuffer )
         free(scratch_framebuffer);
 
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+
+    video_set_mouse_relative_mode(false);
+
     texture = NULL;
     framebuffer = NULL;
     scratch_row = NULL;
