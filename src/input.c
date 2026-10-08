@@ -32,8 +32,8 @@ void input_handle_event(SDL_Event *event) {
                 break;
 
             case SDL_EVENT_MOUSE_MOTION:
-                mouse_delta_x = -event->motion.xrel;
-                mouse_delta_y = -event->motion.yrel;
+                mouse_delta_x += -event->motion.xrel;
+                mouse_delta_y += -event->motion.yrel;
                 break;
             default:
                 break;
