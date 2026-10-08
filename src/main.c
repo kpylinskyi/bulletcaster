@@ -37,8 +37,6 @@ int main(int argc, char* argv[]) {
 
         player_update(dt);
 
-        input_reset_mouse_deltas();
-
         raycast_render();
     }
 

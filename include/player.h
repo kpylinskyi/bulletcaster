@@ -13,6 +13,8 @@ void player_update(double dt);
 void player_move(double move_distance);
 void player_strafe(double strafe_distance);
 void player_rotate(double rot_speed);
+void player_look(float x_offset, float y_offset);
+void player_bob(double previous_x, double previous_y, double dt);
 
 double player_get_pos_x(void);
 double player_get_pos_y(void);
