@@ -5,6 +5,11 @@
 #ifndef BULLETCASTER_MATHUTIL_H
 #define BULLETCASTER_MATHUTIL_H
 
+typedef struct {
+    double x;
+    double y;
+} Vector2;
+
 #define TAU 6.283185307179586
 
 static inline int clamp_i(const int val, const int min, const int max) {
