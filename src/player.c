@@ -3,6 +3,7 @@
 //
 
 #include "player.h"
+#include "audio.h"
 
 #include <stdio.h>
 #include <math.h>
@@ -176,7 +177,12 @@ void player_bob(const double previous_x, const double previous_y, const double d
     );
 
     if (distance_moved > 0.0) {
+        const double prev_bob_phase = player_state.movement.bob_phase;
         player_state.movement.bob_phase += distance_moved * TAU / player_config.bob_stride_length;
+
+        if (floor(player_state.movement.bob_phase / TAU) > floor(prev_bob_phase / TAU)) {
+            audio_play_footstep(FOOTSTEP_CONCRETE);
+        }
 
         const double bob_amplitude = input_run() ? player_config.bob_amplitude_max
             : RAND_RANGE(player_config.bob_amplitude_min, player_config.bob_amplitude_max);

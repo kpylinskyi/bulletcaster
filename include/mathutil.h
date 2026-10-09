@@ -12,6 +12,8 @@ typedef struct {
 
 #define TAU 6.283185307179586
 
+#define COUNT_OF(array) ((int) (sizeof(array) / sizeof((array)[0])))
+
 static inline int clamp_i(const int val, const int min, const int max) {
     if (val < min) return min;
     if (val > max) return max;
