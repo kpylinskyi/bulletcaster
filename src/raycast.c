@@ -230,7 +230,7 @@ static void draw_floor_or_ceiling(int x, int y, FloorRow *row, const bool is_cei
     row->world_y += row->step_y;
 
     // choose texture and draw the pixel
-    const int texture_id = is_ceiling ? 0 : 1;
+    const int texture_id = is_ceiling ? TILE_BLUE_BRICK_LIGHT : TILE_ROCK_DARK;
     uint32_t color = texture_get_tile( (TileTextureId) texture_id, tx, ty);
     color = get_darker_color(color);
     video_draw_point(x, y, color);

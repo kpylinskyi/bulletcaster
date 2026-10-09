@@ -86,7 +86,7 @@ static bool player_collides_at(const double pos_x, const double pos_y) {
 bool player_init(void)
 {
     player_state = (PlayerState) {
-        .position = { .x = 4.0, .y = 3.0 },
+        .position = { .x = 2.0, .y = 2.0 },
         .direction = { .x = -1.0, .y = 0.0 }, // Facing direction
         .plane = { .x = 0.0, .y = 0.66 }, // FOV
         .movement = {
