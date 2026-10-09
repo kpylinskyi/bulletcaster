@@ -7,7 +7,17 @@
 
 #include <stdbool.h>
 
+
+
+typedef enum {
+    SOUND_FOOTSTEP,
+    SOUND_COUNT
+} SoundId;
+
 bool audio_init(void);
 void audio_teardown(void);
+
+void audio_play(SoundId id);
+void audio_set_volume(float gain);
 
 #endif //BULLETCASTER_AUDIO_H
