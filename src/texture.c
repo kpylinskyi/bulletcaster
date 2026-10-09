@@ -12,40 +12,43 @@
 #include "mathutil.h"
 #include "SDL3_image/SDL_image.h"
 
-static uint32_t* wall_textures[TILE_TEXTURE_COUNT] = {NULL};
+// magenta color represents missing texture
+#define TEXTURE_MISSING_COLOR 0xFF00CDFFu
 
-static const char* wall_texture_paths[TILE_TEXTURE_COUNT] = {
-    "assets/LAB/wall/tile000.png",
-    "assets/LAB/wall/tile065.png",
-    "assets/LAB/wall/tile066.png",
-    "assets/LAB/wall/tile067.png",
-    "assets/LAB/wall/tile068.png",
-    "assets/LAB/wall/tile069.png",
-    "assets/LAB/wall/tile070.png",
-    "assets/LAB/wall/tile071.png",
+// check textures size is power of two
+_Static_assert((TILE_TEXTURE_WIDTH & (TILE_TEXTURE_WIDTH - 1)) == 0, "Tile width must be power of two");
+_Static_assert((TILE_TEXTURE_HEIGHT & (TILE_TEXTURE_HEIGHT - 1)) == 0, "Tile height must be power of two");
+
+#define TILE_PATH_ENTRY(name, file) [name] = "assets/LAB/wall/" file ".png",
+#define TILE_NAME_ENTRY(name, file) [name] = #name,
+
+static const char *const tile_paths[TILE_COUNT] = {
+    TILE_LIST(TILE_PATH_ENTRY)
 };
 
-static uint32_t texture_color(
-    const uint8_t red,
-    const uint8_t green,
-    const uint8_t blue
-) {
-    return SDL_MapRGBA(SDL_GetPixelFormatDetails(SDL_PIXELFORMAT_RGBA8888), NULL, red, green, blue, 255);
-}
+static const char *const tile_names[TILE_COUNT] = {
+    [TILE_NONE] = "TILE_NONE",
+    TILE_LIST(TILE_NAME_ENTRY)
+};
 
-static bool load_texture(const int index, const char *path) {
+#undef TILE_PATH_ENTRY
+#undef TILE_NAME_ENTRY
+
+static uint32_t *tile_pixels[TILE_COUNT] = {NULL};
+
+static bool load_tile(const TileTextureId id) {
+    const char *path = tile_paths[id];
+
     SDL_Surface *surface = IMG_Load(path);
     if (!surface) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER,
-            "Failed to load texture '%s': %s\n", path, SDL_GetError());
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER,"Failed to load texture '%s': %s\n", path, SDL_GetError());
         return false;
     }
 
     SDL_Surface *converted = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA8888);
     SDL_DestroySurface(surface);
     if (!converted) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER,
-            "Failed to convert '%s': %s\n", path, SDL_GetError());
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER,"Failed to convert '%s': %s\n", path, SDL_GetError());
         return false;
     }
 
@@ -56,42 +59,53 @@ static bool load_texture(const int index, const char *path) {
         return false;
     }
 
-    wall_textures[index] = (uint32_t*) malloc(TILE_TEXTURE_WIDTH * TILE_TEXTURE_HEIGHT * sizeof(uint32_t));
-    if ( !wall_textures[index] ) {
-        SDL_LogError(
-            SDL_LOG_CATEGORY_APPLICATION,
-            "Allocation failed for '%s'\n", path
-        );
+    uint32_t *pixels = (uint32_t*) malloc(TILE_TEXTURE_WIDTH * TILE_TEXTURE_HEIGHT * sizeof(uint32_t));
+    if ( !pixels ) {
+        SDL_LogError( SDL_LOG_CATEGORY_APPLICATION,"Allocation failed for '%s'\n", path );
         SDL_DestroySurface(converted);
         return false;
     }
 
-    memcpy(wall_textures[index], converted->pixels, TILE_TEXTURE_WIDTH * TILE_TEXTURE_HEIGHT * sizeof(uint32_t));
+    // SDL surface may has padding between rows
+    const uint8_t *source = (const uint8_t *) converted->pixels;
+    for ( int row = 0; row < TILE_TEXTURE_HEIGHT; ++row ) {
+        memcpy(&pixels[row * TILE_TEXTURE_WIDTH],
+            source + (size_t) row * (size_t) converted->pitch,
+            TILE_TEXTURE_WIDTH * sizeof(uint32_t));
+    }
+
     SDL_DestroySurface(converted);
+    tile_pixels[id] = pixels;
+
     return true;
 }
 
 bool texture_init(void) {
-    for (int i = 0; i < TILE_TEXTURE_COUNT; ++i) {
-        if (!load_texture(i, wall_texture_paths[i])) return false;
+    for (int id = TILE_NONE + 1; id < TILE_COUNT; ++id) {
+        if (!load_tile( (TileTextureId) id )) {
+            texture_teardown();
+            return false;
+        }
     }
+
+    SDL_Log("Loaded %d tile textures", TILE_COUNT - 1);
     return true;
 }
 
 void texture_teardown(void) {
-    for ( int i = 0; i < TILE_TEXTURE_COUNT; ++i ) {
-        free(wall_textures[i]);
-        wall_textures[i] = NULL;
+    for ( int i = 0; i < TILE_COUNT; ++i ) {
+        free(tile_pixels[i]);
+        tile_pixels[i] = NULL;
     }
 }
 
-uint32_t texture_get_tile(const int id, const int x, const int y) {
-    if (id < 0 || id >= TILE_TEXTURE_COUNT) {
-        return texture_color(255, 0, 205); // bright magenta missing texture
+uint32_t texture_get_tile(const TileTextureId id, const int x, const int y) {
+    if ( (int) id <= TILE_NONE || (int) id >= TILE_COUNT || !tile_pixels[id]) {
+        return TEXTURE_MISSING_COLOR;
     }
 
     const int tx = x & ( TILE_TEXTURE_WIDTH - 1 );
     const int ty = y & ( TILE_TEXTURE_HEIGHT - 1 );
 
-    return wall_textures[id][TILE_TEXTURE_WIDTH * ty + tx];
+    return tile_pixels[id][TILE_TEXTURE_WIDTH * ty + tx];
 }

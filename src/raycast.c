@@ -172,7 +172,7 @@ static void draw_wall_column(const int screen_x, const RenderContext *ctx,  cons
     for (int y = proj->draw_start; y <= proj->draw_end; ++y) {
         const int texture_y = (int)texture_pos & (TILE_TEXTURE_HEIGHT - 1);
         texture_pos += step;
-        uint32_t color = texture_get_tile(hit->texture_id, hit->texture_x, texture_y);
+        uint32_t color = texture_get_tile( (TileTextureId) hit->texture_id, hit->texture_x, texture_y);
 
         // make color darker for y-side walls
         if (hit->side) color = get_darker_color(color);
@@ -231,7 +231,7 @@ static void draw_floor_or_ceiling(int x, int y, FloorRow *row, const bool is_cei
 
     // choose texture and draw the pixel
     const int texture_id = is_ceiling ? 0 : 1;
-    uint32_t color = texture_get_tile(texture_id, tx, ty);
+    uint32_t color = texture_get_tile( (TileTextureId) texture_id, tx, ty);
     color = get_darker_color(color);
     video_draw_point(x, y, color);
 }
