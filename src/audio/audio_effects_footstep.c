@@ -1,3 +1,7 @@
+//
+// Created by Kyrylo Pylinskyi on 10/10/2026.
+//
+
 #include "audio/audio_effects_footstep.h"
 
 #include "audio/audio.h"
