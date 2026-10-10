@@ -61,13 +61,14 @@ add_executable(BulletCaster
         ${GAME_SRC}/player/player.c
         ${GAME_SRC}/player/player_movement.c
         ${GAME_SRC}/player/player_view.c
+        ${GAME_SRC}/render/framebuffer.c
         ${GAME_SRC}/render/raycast.c
         ${GAME_SRC}/render/texture.c
         ${GAME_SRC}/render/video.c
         ${GAME_SRC}/render/video_effects.c
         ${GAME_SRC}/world/map.c
         ${GAME_SRC}/world/tile.c
-        ${GAME_SRC}/render/framebuffer.c
+        ${GAME_SRC}/world/sprite.c
 )
 
 target_include_directories(BulletCaster

@@ -237,19 +237,7 @@ static void draw_floor_or_ceiling(int x, int y, FloorRow *row, const bool is_cei
     video_draw_point(x, y, color);
 }
 
-void raycast_render(void) {
-    video_clear();
-
-    raycast_render_floor_ceiling();
-    raycast_render_wall();
-
-    video_effects_apply_roll(player_get_tilt_offset());
-    video_effects_apply_shear(player_get_shear_offset());
-
-    video_present();
-}
-
-void raycast_render_wall(void) {
+static void raycast_render_wall(void) {
     RenderContext context = get_render_context();
 
     for ( int x = 0; x < context.screen_width; x++ ) {
@@ -267,7 +255,7 @@ void raycast_render_wall(void) {
     }
 }
 
-void raycast_render_floor_ceiling(void) {
+static void raycast_render_floor_ceiling(void) {
     const RenderContext context = get_render_context();
     const FloorRays floor_rays = calculate_floor_rays(&context);
 
@@ -278,4 +266,20 @@ void raycast_render_floor_ceiling(void) {
             draw_floor_or_ceiling(x, y, &floor_row, y < context.horizon_y);
         }
     }
+}
+
+static void raycast_render_sprite(void) {
+    
+}
+
+void raycast_render(void) {
+    video_clear();
+
+    raycast_render_floor_ceiling();
+    raycast_render_wall();
+
+    video_effects_apply_roll(player_get_tilt_offset());
+    video_effects_apply_shear(player_get_shear_offset());
+
+    video_present();
 }
