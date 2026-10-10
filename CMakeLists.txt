@@ -48,6 +48,7 @@ FetchContent_MakeAvailable(SDL3_mixer)
 
 set(GAME_SRC src)
 set(GAME_INCL include)
+set(GAME_PRIVATE_INCL private/include)
 
 add_executable(BulletCaster
         ${GAME_SRC}/main.c
@@ -70,7 +71,7 @@ add_executable(BulletCaster
 target_include_directories(BulletCaster
     PRIVATE
     ${PROJECT_SOURCE_DIR}/${GAME_INCL}
-    ${PROJECT_SOURCE_DIR}/private/include
+    ${PROJECT_SOURCE_DIR}/${GAME_PRIVATE_INCL}
 )
 
 if(NOT MSVC)
