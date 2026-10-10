@@ -3,18 +3,19 @@
 #include <stdlib.h>
 #include <stdbool.h>
 
-#include "clock.h"
-#include "input.h"
-#include "player.h"
-#include "rand.h"
-#include "raycast.h"
-#include "video.h"
-#include "texture.h"
-#include "audio.h"
+#include "core/clock.h"
+#include "input/input.h"
+#include "player/player.h"
+#include "core/rand.h"
+#include "render/raycast.h"
+#include "render/video.h"
+#include "render/video_effects.h"
+#include "render/texture.h"
+#include "audio/audio.h"
 
 static bool relative_mouse_enabled = true;
 
-int main(int argc, char* argv[]) {
+int main(const int argc, char* argv[]) {
     (void) argc;
     (void) argv;
 
@@ -25,6 +26,7 @@ int main(int argc, char* argv[]) {
 
     if (!audio_init()) goto cleanup;
     if (!video_init()) goto cleanup;
+    if (!video_effects_init()) goto cleanup;
     if (!texture_init()) goto cleanup;
     if (!input_init()) goto cleanup;
     if (!player_init()) goto cleanup;
@@ -55,6 +57,7 @@ int main(int argc, char* argv[]) {
 
 cleanup:
     texture_teardown();
+    video_effects_teardown();
     video_teardown();
     audio_teardown();
     SDL_Quit();

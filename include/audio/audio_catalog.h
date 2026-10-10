@@ -1,13 +1,11 @@
 //
-// Created by Kyrylo Pylinskyi on 29/09/2026.
+// Created by Kyrylo Pylinskyi on 10/10/2026.
 //
 
-#ifndef BULLETCASTER_AUDIO_H
-#define BULLETCASTER_AUDIO_H
+#ifndef BULLETCASTER_AUDIO_CATALOG_H
+#define BULLETCASTER_AUDIO_CATALOG_H
 
-#include <stdbool.h>
-
-// macro to store sound name and it's corresponding sound file name (without file extension)
+// Sound IDs and their asset filenames (without file extensions).
 #define SOUND_LIST(X) \
     X(SOUND_FOOTSTEP_CONCRETE_1, "footstep-on-concrete-1") \
     X(SOUND_FOOTSTEP_CONCRETE_2, "footstep-on-concrete-2") \
@@ -31,29 +29,13 @@
 #define SOUND_ENUM_ENTRY(name, file) name,
 
 typedef enum {
-    SOUND_NONE = 0, // no sound
+    SOUND_NONE = 0,
     SOUND_LIST(SOUND_ENUM_ENTRY)
     SOUND_COUNT
 } SoundId;
 
 #undef SOUND_ENUM_ENTRY
 
-typedef enum {
-    FOOTSTEP_CONCRETE,
-    FOOTSTEP_METAL,
-    FOOTSTEP_SAND,
-    FOOTSTEP_WATER,
-    FOOTSTEP_WOOD,
-    FOOTSTEP_SURFACE_COUNT
-} FootstepSurface;
+const char *audio_catalog_path(SoundId id);
 
-bool audio_init(void);
-void audio_teardown(void);
-
-void audio_play(SoundId id);
-void audio_play_footstep(FootstepSurface surface);
-
-void audio_set_pitch(float pitch);
-void audio_set_volume(float gain);
-
-#endif //BULLETCASTER_AUDIO_H
+#endif //BULLETCASTER_AUDIO_CATALOG_H

@@ -1,17 +1,14 @@
 //
-// Created by Kyrylo Pylinskyi on 24/09/2026.
+// Created by Kyrylo Pylinskyi on 10/10/2026.
 //
 
-#ifndef BULLETCASTER_TEXTURE_H
-#define BULLETCASTER_TEXTURE_H
-
-#include <stdbool.h>
-#include <stdint.h>
+#ifndef BULLETCASTER_TILE_H
+#define BULLETCASTER_TILE_H
 
 #define TILE_TEXTURE_WIDTH  64
 #define TILE_TEXTURE_HEIGHT 64
 
-// macro to store tile name and it's corresponding texture name (without file extension)
+// Macro entries pair tile IDs with their asset filenames (without extensions).
 #define TILE_LIST(X) \
     X(TILE_ROCK_DARK,               "tile000") /* dark cracked rock */ \
     X(TILE_DOOR_EXIT,               "tile050") /* grey door frame, red EXIT sign */ \
@@ -71,33 +68,30 @@
     X(TILE_BLACK_BRICK_ROUGH,       "tile118") /* rough black brick */ \
     X(TILE_GREEN_PLATE,             "tile119") /* green riveted plate */ \
     X(TILE_GREEN_VENT,              "tile120") /* green plate, vent lines */ \
-    X(TILE_GREEN_QUAD,              "tile121") /* light green, four panels */ \
-    X(TILE_GREEN_SPLIT,             "tile122") /* green, vertical split, rivets */ \
-    X(TILE_GREEN_PLAIN,             "tile123") /* plain dark green */ \
-    X(TILE_GREEN_CAMO,              "tile124") /* green camo / foliage */ \
-    X(TILE_GREEN_HAZARD,            "tile125") /* green with hazard stripe */ \
-    X(TILE_RUST_SWIRL,              "tile126") /* swirling rust */ \
-    X(TILE_BLUE_SWIRL,              "tile127") /* swirling blue */ \
-    X(TILE_GREEN_KEYPAD,            "tile128") /* green panel, white keypad */ \
-    X(TILE_GREEN_RUST_INSET,        "tile129") /* green frame, rust inset */ \
-    X(TILE_GREEN_ELEVATOR,          "tile130") /* green door, white slots */ \
-    X(TILE_GREY_ELEVATOR,           "tile131") /* grey door, white slots */ \
-    X(TILE_GREY_DOORWAY,            "tile132") /* ribbed grey frame, dark opening */ \
-    X(TILE_STUDDED_METAL,           "tile133") /* studded dark metal */
+    X(TILE_GREEN_QUAD,               "tile121") /* light green, four panels */ \
+    X(TILE_GREEN_SPLIT,              "tile122") /* green, vertical split, rivets */ \
+    X(TILE_GREEN_PLAIN,              "tile123") /* plain dark green */ \
+    X(TILE_GREEN_CAMO,               "tile124") /* green camo / foliage */ \
+    X(TILE_GREEN_HAZARD,             "tile125") /* green with hazard stripe */ \
+    X(TILE_RUST_SWIRL,               "tile126") /* swirling rust */ \
+    X(TILE_BLUE_SWIRL,               "tile127") /* swirling blue */ \
+    X(TILE_GREEN_KEYPAD,              "tile128") /* green panel, white keypad */ \
+    X(TILE_GREEN_RUST_INSET,          "tile129") /* green frame, rust inset */ \
+    X(TILE_GREEN_ELEVATOR,            "tile130") /* green door, white slots */ \
+    X(TILE_GREY_ELEVATOR,             "tile131") /* grey door, white slots */ \
+    X(TILE_GREY_DOORWAY,              "tile132") /* ribbed grey frame, dark opening */ \
+    X(TILE_STUDDED_METAL,             "tile133") /* studded dark metal */
 
 #define TILE_ENUM_ENTRY(name, file) name,
 
 typedef enum {
-    TILE_NONE = 0, // floor
+    TILE_NONE = 0,
     TILE_LIST(TILE_ENUM_ENTRY)
     TILE_COUNT
 } TileTextureId;
 
 #undef TILE_ENUM_ENTRY
 
+const char *tile_asset_path(TileTextureId id);
 
-bool texture_init(void);
-void texture_teardown(void);
-uint32_t texture_get_tile(TileTextureId id, int x, int y);
-
-#endif //BULLETCASTER_TEXTURE_H
+#endif //BULLETCASTER_TILE_H

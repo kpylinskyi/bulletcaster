@@ -51,15 +51,19 @@ set(GAME_INCL include)
 
 add_executable(BulletCaster
         ${GAME_SRC}/main.c
-        ${GAME_SRC}/input.c
-        ${GAME_SRC}/video.c
-        ${GAME_SRC}/map.c
-        ${GAME_SRC}/player.c
-        ${GAME_SRC}/raycast.c
-        ${GAME_SRC}/clock.c
-        ${GAME_SRC}/texture.c
-        ${GAME_SRC}/rand.c
-        ${GAME_SRC}/audio.c
+        ${GAME_SRC}/audio/audio.c
+        ${GAME_SRC}/audio/audio_catalog.c
+        ${GAME_SRC}/audio/audio_effects_footstep.c
+        ${GAME_SRC}/core/clock.c
+        ${GAME_SRC}/core/rand.c
+        ${GAME_SRC}/input/input.c
+        ${GAME_SRC}/player/player.c
+        ${GAME_SRC}/render/raycast.c
+        ${GAME_SRC}/render/texture.c
+        ${GAME_SRC}/render/video.c
+        ${GAME_SRC}/render/video_effects.c
+        ${GAME_SRC}/world/map.c
+        ${GAME_SRC}/world/tile.c
 )
 
 target_include_directories(BulletCaster
