@@ -4,6 +4,8 @@
 
 #include "render/video_effects.h"
 #include "render/video.h"
+#include "render/framebuffer.h"
+#include "render/framebuffer_internal.h"
 
 #include <SDL3/SDL.h>
 #include <math.h>
@@ -18,7 +20,7 @@ bool video_effects_init(void) {
 
     const int width = video_get_width();
     const int height = video_get_height();
-    if (!video_get_framebuffer() || width <= 0 || height <= 0) {
+    if (!framebuffer_internal_get_pixels() || width <= 0 || height <= 0) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize video effects without a valid video framebuffer");
         return false;
     }
@@ -49,8 +51,8 @@ void video_effects_teardown(void) {
 void video_effects_apply_shear(const double shear_amount) {
     if (!isfinite(shear_amount) || shear_amount == 0.0) return;
 
-    uint32_t *framebuffer = video_get_framebuffer();
-    if (!framebuffer || !scratch_row || !scratch_framebuffer) {
+    uint32_t *pixels = framebuffer_internal_get_pixels();
+    if (!pixels || !scratch_row || !scratch_framebuffer) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Video effects are not initialized");
         return;
     }
@@ -62,11 +64,11 @@ void video_effects_apply_shear(const double shear_amount) {
         const int shift = (int)lround(shear_amount * (y - center_y));
         if (shift == 0) continue;
 
-        memcpy(scratch_row, &framebuffer[y * width], (size_t) width * sizeof(*scratch_row));
+        memcpy(scratch_row, &pixels[y * width], (size_t) width * sizeof(*scratch_row));
 
         for (int x = 0; x < width; ++x) {
             const int src_x = x - shift;
-            framebuffer[y * width + x] =
+            pixels[y * width + x] =
                 (src_x < 0 || src_x >= width)
                     ? 0x000000FF
                     : scratch_row[src_x];
@@ -77,8 +79,8 @@ void video_effects_apply_shear(const double shear_amount) {
 void video_effects_apply_roll(const double roll_angle) {
     if (!isfinite(roll_angle) || roll_angle == 0.0) return;
 
-    uint32_t *framebuffer = video_get_framebuffer();
-    if (!framebuffer || !scratch_row || !scratch_framebuffer) {
+    uint32_t *pixels = framebuffer_internal_get_pixels();
+    if (!pixels || !scratch_row || !scratch_framebuffer) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Video effects are not initialized");
         return;
     }
@@ -92,7 +94,7 @@ void video_effects_apply_roll(const double roll_angle) {
 
     memcpy(
         scratch_framebuffer,
-        framebuffer,
+        pixels,
         (size_t) width * (size_t) height * sizeof(*scratch_framebuffer)
     );
 
@@ -107,7 +109,7 @@ void video_effects_apply_roll(const double roll_angle) {
                 center_y - sine * offset_x + cosine * offset_y
             );
 
-            framebuffer[y * width + x] =
+            pixels[y * width + x] =
                 source_x < 0 || source_x >= width ||
                 source_y < 0 || source_y >= height
                     ? 0x000000FF

@@ -15,7 +15,6 @@ void video_set_mouse_relative_mode(bool enabled);
 
 void video_clear(void);
 void video_present(void);
-uint32_t *video_get_framebuffer(void);
 
 void video_draw_point(int x_pos, int y_pos, uint32_t color);
 void video_draw_vline(int x_pos, int y_start, int y_end, uint32_t color);

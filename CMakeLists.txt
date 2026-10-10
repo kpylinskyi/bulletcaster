@@ -64,11 +64,13 @@ add_executable(BulletCaster
         ${GAME_SRC}/render/video_effects.c
         ${GAME_SRC}/world/map.c
         ${GAME_SRC}/world/tile.c
+        ${GAME_SRC}/render/framebuffer.c
 )
 
 target_include_directories(BulletCaster
     PRIVATE
     ${PROJECT_SOURCE_DIR}/${GAME_INCL}
+    ${PROJECT_SOURCE_DIR}/private/include
 )
 
 if(NOT MSVC)
