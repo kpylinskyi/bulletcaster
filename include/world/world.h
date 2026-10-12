@@ -8,6 +8,11 @@
 #define MAP_H 36
 #define MAP_W 36
 
-int map_get(int x, int y);
+#include "sprite.h"
+
+int world_get_map(int x, int y);
+
+Sprite world_get_sprite(int index);
+int world_get_sprites_count(void);
 
 #endif //BULLETCASTER_MAP_H
