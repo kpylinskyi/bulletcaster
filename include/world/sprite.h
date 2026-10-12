@@ -5,9 +5,6 @@
 #ifndef BULLETCASTER_SPRITE_H
 #define BULLETCASTER_SPRITE_H
 
-#define SPRITE_TEXTURE_WIDTH  64
-#define SPRITE_TEXTURE_HEIGHT 64
-
 // Macro entries pair sprite IDs with their asset filenames (without extensions).
 #define SPRITE_LIST(X) \
     X(SPRITE_ACIDSPIT,		"acidspit")		/* acid spit effect */ \
