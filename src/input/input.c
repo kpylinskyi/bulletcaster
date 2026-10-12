@@ -87,7 +87,11 @@ bool input_rotate_right(void) {
 }
 
 bool input_run(void) {
-    return keyboard_keys[SDL_SCANCODE_LSHIFT];
+    return !input_crouch() && keyboard_keys[SDL_SCANCODE_LSHIFT];
+}
+
+bool input_crouch(void) {
+    return keyboard_keys[SDL_SCANCODE_LCTRL] || keyboard_keys[SDL_SCANCODE_C];
 }
 
 float input_get_mouse_delta_x(void) {

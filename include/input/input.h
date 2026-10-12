@@ -23,6 +23,7 @@ bool input_strafe_right(void);
 bool input_rotate_left(void);
 bool input_rotate_right(void);
 bool input_run(void);
+bool input_crouch(void);
 
 float input_get_mouse_delta_x(void);
 float input_get_mouse_delta_y(void);

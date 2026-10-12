@@ -7,13 +7,16 @@
 
 #include <stdio.h>
 
-#include "world/map.h"
+#include "world/world.h"
 
 static PlayerState player_state;
 
 static const PlayerConfig player_config = {
     .half_width = 0.2,
-    .half_height = 0.2,
+    .half_length = 0.2,
+    .walk_height = 0.5,
+    .crouch_height = 0.3,
+    .crouch_transition_speed = 1.0,
     .idle_amplitude = 1.0,
     .bob_amplitude_max = 6.0,
     .bob_amplitude_min = 5.0,
@@ -43,8 +46,10 @@ bool player_init(void)
             .bob_offset = 0.0,
             .tilt_offset = 0.0,
             .shear_offset = 0.0,
+            .crouch = false,
         },
         .pitch_offset = 0.0,
+        .height_offset = player_config.walk_height,
     };
 
     return true;
@@ -119,6 +124,10 @@ double player_get_pitch_offset(void) {
     return player_state.pitch_offset;
 }
 
+double player_get_height_offset(void) {
+    return player_state.height_offset;
+}
+
 void player_dump(void) {
     printf(
         "pos=(%.6f, %.6f) dir=(%.12f, %.12f) plane=(%.12f, %.12f)\n",
@@ -135,7 +144,7 @@ void player_dump_map(void) {
     for (int x = 0; x < 24; ++x) {
         for (int y = 0; y < 24; ++y) {
             if ((int) player_state.position.x == x && (int) player_state.position.y == y) printf("X\t");
-            else printf("%d\t", map_get(x, y));
+            else printf("%d\t", world_get_map(x, y));
         }
         printf("\n");
     }

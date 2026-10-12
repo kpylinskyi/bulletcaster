@@ -5,6 +5,8 @@
 #ifndef BULLETCASTER_PLAYER_INTERNAL_H
 #define BULLETCASTER_PLAYER_INTERNAL_H
 
+#include <stdbool.h>
+
 #include "core/mathutil.h"
 
 typedef struct {
@@ -17,13 +19,18 @@ typedef struct {
         double bob_offset;
         double tilt_offset;
         double shear_offset;
+        bool crouch;
     } movement;
     double pitch_offset;
+    double height_offset;
 } PlayerState;
 
 typedef struct {
     double half_width;
-    double half_height;
+    double half_length;
+    double walk_height;
+    double crouch_height;
+    double crouch_transition_speed;
     double idle_amplitude;
     double bob_amplitude_max;
     double bob_amplitude_min;
@@ -44,6 +51,7 @@ typedef struct {
 void player_movement_update(PlayerState *state, const PlayerConfig *config, double dt);
 void player_movement_move(PlayerState *state, const PlayerConfig *config, double move_distance);
 void player_movement_strafe(PlayerState *state, const PlayerConfig *config, double strafe_distance);
+void player_movement_crouch(PlayerState *state, const PlayerConfig *config, bool should_crouch, double dt);
 
 void player_view_update(PlayerState *state, const PlayerConfig *config, double previous_x, double previous_y, double dt);
 void player_view_rotate(PlayerState *state, double rot_speed);
