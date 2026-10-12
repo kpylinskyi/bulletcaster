@@ -3,12 +3,16 @@
 //
 
 #include <math.h>
+#include <string.h>
+#include <stdlib.h>
 
 #include "render/raycast.h"
+
 #include "render/video.h"
 #include "render/video_effects.h"
 #include "player/player.h"
-#include "world/map.h"
+#include "world/world.h"
+#include "core/algutil.h"
 #include "core/mathutil.h"
 #include "render/texture.h"
 
@@ -17,9 +21,14 @@ typedef struct {
     double dir_x, dir_y;
     double plane_x, plane_y;
     double pitch;
+    double camera_height;
     int screen_width, screen_height;
     double focal_length;
     int horizon_y;
+    int sprite_count;
+    double* z_buffer;
+    int* sprite_order;
+    double* sprite_distance;
 } RenderContext;
 
 typedef struct {
@@ -40,7 +49,7 @@ typedef struct {
 } WallHit;
 
 typedef struct {
-    int line_height;
+    double projected_height;
     int draw_start, draw_end;
 } WallProjection;
 
@@ -61,26 +70,39 @@ static uint32_t get_darker_color(uint32_t color) {
            (uint32_t)a;
 }
 
-static RenderContext get_render_context(void) {
-    RenderContext ctx;
-    ctx.pos_x = player_get_pos_x();
-    ctx.pos_y = player_get_pos_y();
-    ctx.dir_x = player_get_dir_x();
-    ctx.dir_y = player_get_dir_y();
-    ctx.plane_x = player_get_plane_x();
-    ctx.plane_y = player_get_plane_y();
-    ctx.pitch = player_get_pitch_offset();
-    ctx.screen_width = video_get_width();
-    ctx.screen_height = video_get_height();
-    ctx.focal_length = ctx.screen_width / (2 * hypot(ctx.plane_x, ctx.plane_y));
-    ctx.horizon_y = ctx.screen_height / 2
-                    + (int) lround(ctx.focal_length * tan(ctx.pitch))
+static RenderContext* get_render_context(void) {
+    RenderContext *ctx = malloc(sizeof(RenderContext));
+    ctx->pos_x = player_get_pos_x();
+    ctx->pos_y = player_get_pos_y();
+    ctx->dir_x = player_get_dir_x();
+    ctx->dir_y = player_get_dir_y();
+    ctx->plane_x = player_get_plane_x();
+    ctx->plane_y = player_get_plane_y();
+    ctx->pitch = player_get_pitch_offset();
+    ctx->camera_height = player_get_height_offset();
+    ctx->screen_width = video_get_width();
+    ctx->screen_height = video_get_height();
+    ctx->focal_length = ctx->screen_width / (2 * hypot(ctx->plane_x, ctx->plane_y));
+    ctx->horizon_y = ctx->screen_height / 2
+                    + (int) lround(ctx->focal_length * tan(ctx->pitch))
                     + (int) lround(player_get_bob_offset());
+    // sprites
+    ctx->sprite_count = world_get_sprites_count();
+    ctx->z_buffer = (double *) malloc((size_t)ctx->screen_width * sizeof(*ctx->z_buffer));
+    ctx->sprite_order = (int *) malloc((size_t)ctx->sprite_count * sizeof(*ctx->sprite_order));
+    ctx->sprite_distance = (double *) malloc((size_t)ctx->sprite_count * sizeof(*ctx->sprite_distance));
     return ctx;
 }
 
-static Ray calculate_ray(int x, const RenderContext *ctx) {
-    double camera_x = 2.0 * x / (double)ctx->screen_width - 1.0;
+static void destroy_render_context(RenderContext *ctx) {
+    free(ctx->z_buffer);
+    free(ctx->sprite_order);
+    free(ctx->sprite_distance);
+    free(ctx);
+}
+
+static Ray calculate_ray(const int x, const RenderContext *ctx) {
+    const double camera_x = 2.0 * x / (double)ctx->screen_width - 1.0;
     Ray ray;
     ray.dir_x = ctx->dir_x + ctx->plane_x * camera_x;
     ray.dir_y = ctx->dir_y + ctx->plane_y * camera_x;
@@ -127,7 +149,7 @@ static WallHit perform_dda(const Ray *ray, const RenderContext *ctx) {
             side = true;
         }
 
-        if (map_get(map_x, map_y) > 0) hit = true;
+        if (world_get_map(map_x, map_y) > 0) hit = true;
     }
 
     const double perp_wall_dist = side ? side_dist_y - delta_dist_y : side_dist_x - delta_dist_x;
@@ -145,7 +167,7 @@ static WallHit perform_dda(const Ray *ray, const RenderContext *ctx) {
     WallHit hit_info;
     hit_info.map_x = map_x;
     hit_info.map_y = map_y;
-    hit_info.texture_id = map_get(map_x, map_y) - 1; // texture IDs start from 0
+    hit_info.texture_id = world_get_map(map_x, map_y) - 1; // texture IDs start from 0
     hit_info.texture_x = texture_x;
     hit_info.side = side;
     hit_info.distance = perp_wall_dist;
@@ -153,22 +175,41 @@ static WallHit perform_dda(const Ray *ray, const RenderContext *ctx) {
     return hit_info;
 }
 
+static void sort_sprites(const RenderContext *ctx) {
+    const double pos_x = ctx->pos_x;
+    const double pos_y = ctx->pos_y;
+
+    for (int i = 0; i < ctx->sprite_count; ++i) {
+        ctx->sprite_order[i] = i;
+
+        const Sprite sprite = world_get_sprite(i);
+        const double dx = pos_x - sprite.x;
+        const double dy = pos_y - sprite.y;
+        ctx->sprite_distance[i] = dx * dx + dy * dy;
+    }
+
+    ALGUTIL_INSERTION_SORT_BY_VALUE(int, double, ctx->sprite_order, ctx->sprite_distance, ctx->sprite_count, ALGUTIL_GREATER);
+}
+
 static WallProjection calculate_wall_projection(const WallHit *hit, const RenderContext *ctx) {
     WallProjection proj;
-    proj.line_height = hit->distance > 0 ? (int)(ctx->screen_height / hit->distance) : ctx->screen_height;
+    proj.projected_height = hit->distance > 0
+                            ? ctx->focal_length / hit->distance
+                            : ctx->screen_height;
 
-    const int draw_start = -proj.line_height / 2 + ctx->horizon_y;
-    const int draw_end = proj.line_height / 2 + ctx->horizon_y;
+    const double wall_top = ctx->horizon_y - (1.0 - ctx->camera_height) * proj.projected_height;
+    const double wall_bottom = wall_top + proj.projected_height;
 
-    proj.draw_start = CLAMP(draw_start, 0, ctx->screen_height - 1);
-    proj.draw_end = CLAMP(draw_end, 0, ctx->screen_height - 1);
+    proj.draw_start = CLAMP((int)wall_top, 0, ctx->screen_height - 1);
+    proj.draw_end = CLAMP((int)wall_bottom, 0, ctx->screen_height - 1);
 
     return proj;
 }
 
 static void draw_wall_column(const int screen_x, const RenderContext *ctx,  const WallHit *hit, const WallProjection *proj) {
-    const double step = 1.0 * TILE_TEXTURE_HEIGHT / proj->line_height;
-    double texture_pos = (proj->draw_start - (double)ctx->horizon_y + (double)proj->line_height / 2) * step;
+    const double step = TILE_TEXTURE_HEIGHT / proj->projected_height;
+    const double wall_top = ctx->horizon_y - (1.0 - ctx->camera_height) * proj->projected_height;
+    double texture_pos = (proj->draw_start - wall_top) * step;
 
     for (int y = proj->draw_start; y <= proj->draw_end; ++y) {
         const int texture_y = (int)texture_pos & (TILE_TEXTURE_HEIGHT - 1);
@@ -194,16 +235,12 @@ static FloorRays calculate_floor_rays(const RenderContext *ctx) {
     return rays;
 }
 
-static FloorRow calculate_floor_row(int y, const RenderContext *ctx, const FloorRays *rays) {
+static FloorRow calculate_floor_row(const int y, const bool is_ceiling, const RenderContext *ctx, const FloorRays *rays) {
     FloorRow row;
 
     const double p = (double)y + 0.5 - ctx->horizon_y;
-
-    // vertical position of the camera
-    const double pos_z = 0.5 * ctx->screen_height;
-
-    // Horizontal distance from the camera to the floor for the current row.
-    // 0.5 is the z position exactly in the middle between floor and ceiling.
+    const double plane_height = is_ceiling ? 1.0 - ctx->camera_height : ctx->camera_height;
+    const double pos_z = plane_height * ctx->focal_length;
     const double row_distance = pos_z / fabs(p);
 
     // calculate the real world step vector we have to add for each x (parallel to camera plane)
@@ -237,49 +274,116 @@ static void draw_floor_or_ceiling(int x, int y, FloorRow *row, const bool is_cei
     video_draw_point(x, y, color);
 }
 
-static void raycast_render_wall(void) {
-    RenderContext context = get_render_context();
-
-    for ( int x = 0; x < context.screen_width; x++ ) {
+static void raycast_render_wall(const RenderContext * const ctx) {
+    for ( int x = 0; x < ctx->screen_width; x++ ) {
         // calculate ray position and direction
-        Ray ray = calculate_ray(x, &context);
+        Ray ray = calculate_ray(x, ctx);
 
         // perform DDA to find wall hit
-        WallHit hit = perform_dda(&ray, &context);
+        WallHit hit = perform_dda(&ray, ctx);
+
+        // z buffer
+        ctx->z_buffer[x] = hit.distance;
 
         // calculate wall projection
-        WallProjection proj = calculate_wall_projection(&hit, &context);
+        WallProjection proj = calculate_wall_projection(&hit, ctx);
 
         // draw the wall column
-        draw_wall_column(x, &context, &hit, &proj);
+        draw_wall_column(x, ctx, &hit, &proj);
     }
 }
 
-static void raycast_render_floor_ceiling(void) {
-    const RenderContext context = get_render_context();
-    const FloorRays floor_rays = calculate_floor_rays(&context);
+static void raycast_render_floor_ceiling(const RenderContext * const ctx) {
+    const FloorRays floor_rays = calculate_floor_rays(ctx);
 
-    for (int y = 0; y < context.screen_height; ++y) {
-        FloorRow floor_row = calculate_floor_row(y, &context, &floor_rays);
+    for (int y = 0; y < ctx->screen_height; ++y) {
+        const bool is_ceiling = y < ctx->horizon_y;
+        FloorRow floor_row = calculate_floor_row(y, is_ceiling, ctx, &floor_rays);
 
-        for (int x = 0; x < context.screen_width; ++x) {
-            draw_floor_or_ceiling(x, y, &floor_row, y < context.horizon_y);
+        for (int x = 0; x < ctx->screen_width; ++x) {
+            draw_floor_or_ceiling(x, y, &floor_row, is_ceiling);
         }
     }
 }
 
-static void raycast_render_sprite(void) {
-    
+static void raycast_render_sprite(const RenderContext * const ctx) {
+    sort_sprites(ctx);
+
+    for (int i = 0; i < ctx->sprite_count; ++i) {
+        const Sprite sprite = world_get_sprite(ctx->sprite_order[i]);
+
+        //translate sprite position to relative to camera
+        const double sprite_x = sprite.x - ctx->pos_x;
+        const double sprite_y = sprite.y - ctx->pos_y;
+
+        //transform sprite with the inverse camera matrix
+        // [ planeX   dirX ] -1                                       [ dirY      -dirX ]
+        // [               ]       =  1/(planeX*dirY-dirX*planeY) *   [                 ]
+        // [ planeY   dirY ]                                          [ -planeY  planeX ]
+
+        const double inv_det = 1.0 / (ctx->plane_x * ctx->dir_y - ctx->plane_y * ctx->dir_x); //required for correct matrix multiplication
+        const double transform_x = inv_det * (ctx->dir_y * sprite_x - ctx->dir_x * sprite_y);
+        const double transform_y = inv_det * (-ctx->plane_y * sprite_x + ctx->plane_x * sprite_y); //this is actually the depth inside the screen, that what Z is in 3D
+        if (transform_y <= 0.0) continue;
+
+        const int texture_width = texture_get_sprite_width(sprite.texture);
+        const int texture_height = texture_get_sprite_height(sprite.texture);
+        if (texture_width <= 0 || texture_height <= 0) continue;
+
+        const double world_height = (double) texture_height / TILE_TEXTURE_HEIGHT;
+        const double world_width = (double) texture_width / TILE_TEXTURE_WIDTH;
+
+        const double projection_scale = ctx->focal_length / transform_y;
+        const double projected_height = world_height * projection_scale;
+        const double projected_width = world_width * projection_scale;
+
+        const double screen_x = ctx->screen_width / 2.0 * (1.0 + transform_x / transform_y);
+
+        const double left = screen_x - projected_width / 2.0;
+        const double bottom = ctx->horizon_y + ctx->camera_height * projection_scale;
+        const double top = bottom - projected_height;
+
+        const double clipped_left = CLAMP(left, 0.0, (double)ctx->screen_width);
+        const double clipped_right = CLAMP(left + projected_width, 0.0, (double)ctx->screen_width);
+        const double clipped_top = CLAMP(top, 0.0, (double)ctx->screen_height);
+        const double clipped_bottom = CLAMP(top + projected_height, 0.0, (double)ctx->screen_height);
+
+        const int draw_x_start = (int)clipped_left;
+        const int draw_x_end = (int)clipped_right;
+        const int draw_y_start = (int)clipped_top;
+        const int draw_y_end = (int)clipped_bottom;
+
+        if (draw_x_start >= draw_x_end || draw_y_start >= draw_y_end) continue;
+
+        for (int stripe = draw_x_start; stripe < draw_x_end; ++stripe) {
+            const int tex_x = CLAMP((int)(((stripe - left) / projected_width) * (double)texture_width), 0, texture_width - 1);
+
+            if (transform_y >= ctx->z_buffer[stripe]) continue;
+
+            for (int y = draw_y_start; y < draw_y_end; ++y) {
+                const int tex_y = CLAMP((int)(((y - top) / projected_height) * (double)texture_height), 0, texture_height - 1);
+                const uint32_t color = texture_get_sprite(sprite.texture, tex_x, tex_y);
+
+                if ((color & 0xFFu) != 0u) {
+                    video_draw_point(stripe, y, color);
+                }
+            }
+        }
+    }
 }
 
 void raycast_render(void) {
     video_clear();
 
-    raycast_render_floor_ceiling();
-    raycast_render_wall();
+    RenderContext * const context = get_render_context();
+
+    raycast_render_floor_ceiling(context);
+    raycast_render_wall(context);
+    raycast_render_sprite(context);
 
     video_effects_apply_roll(player_get_tilt_offset());
     video_effects_apply_shear(player_get_shear_offset());
 
     video_present();
+    destroy_render_context(context);
 }
