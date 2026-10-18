@@ -91,6 +91,11 @@ endif()
 
 target_link_libraries(BulletCaster PRIVATE SDL3::SDL3 SDL3_image::SDL3_image SDL3_mixer::SDL3_mixer)
 
+# link libm for math functions (tan, sqrt, ...)
+if(UNIX)
+    target_link_libraries(BulletCaster PRIVATE m)
+endif()
+
 if(WIN32)
     add_custom_command(TARGET BulletCaster POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
