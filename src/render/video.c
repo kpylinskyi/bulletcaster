@@ -12,6 +12,17 @@ static SDL_Window *window = NULL;
 static SDL_Renderer *renderer = NULL;
 static SDL_Texture *texture = NULL;
 
+enum {
+    DEBUG_TEXT_MAX_LINES = 16,
+    DEBUG_TEXT_MAX_CHARS = 64
+};
+
+static const float debug_text_scale = 3.0f;
+static const float debug_text_padding = 4.0f;
+
+static char debug_text_lines[DEBUG_TEXT_MAX_LINES][DEBUG_TEXT_MAX_CHARS];
+static int debug_text_line_count = 0;
+
 bool video_init(void) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         SDL_LogError(
@@ -112,6 +123,53 @@ void video_draw_rect(const int x_pos, const int y_pos, const int width, const in
     }
 }
 
+void video_debug_text(const char *fmt, ...) {
+    if (debug_text_line_count >= DEBUG_TEXT_MAX_LINES) return;
+
+    va_list args;
+    va_start(args, fmt);
+    SDL_vsnprintf(debug_text_lines[debug_text_line_count], DEBUG_TEXT_MAX_CHARS, fmt, args);
+    va_end(args);
+
+    debug_text_line_count++;
+}
+
+static void video_render_debug_text(void) {
+    if (debug_text_line_count == 0) return;
+
+    const float line_height = (float) SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE + 2.0f;
+
+    size_t longest = 0;
+    for (int i = 0; i < debug_text_line_count; ++i) {
+        const size_t len = SDL_strlen(debug_text_lines[i]);
+        if (len > longest) longest = len;
+    }
+
+    SDL_SetRenderScale(renderer, debug_text_scale, debug_text_scale);
+
+    const SDL_FRect background = {
+        0.0f,
+        0.0f,
+        (float) longest * (float) SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE + debug_text_padding * 2.0f,
+        (float) debug_text_line_count * line_height + debug_text_padding * 2.0f
+    };
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 160);
+    SDL_RenderFillRect(renderer, &background);
+
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+    for (int i = 0; i < debug_text_line_count; ++i) {
+        SDL_RenderDebugText(
+            renderer,
+            debug_text_padding,
+            debug_text_padding + (float) i * line_height,
+            debug_text_lines[i]
+        );
+    }
+
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    debug_text_line_count = 0;
+}
 
 void video_present(void) {
     uint32_t *pixels = framebuffer_internal_get_pixels();
@@ -127,6 +185,7 @@ void video_present(void) {
     SDL_SetRenderDrawColor(renderer, 111, 111, 111, 255);
     SDL_RenderClear(renderer);
     SDL_RenderTexture(renderer, texture, NULL, NULL);
+    video_render_debug_text();
 
     SDL_RenderPresent(renderer);
 }
