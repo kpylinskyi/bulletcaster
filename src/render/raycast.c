@@ -384,6 +384,5 @@ void raycast_render(void) {
     video_effects_apply_roll(player_get_tilt_offset());
     video_effects_apply_shear(player_get_shear_offset());
 
-    video_present();
     destroy_render_context(context);
 }

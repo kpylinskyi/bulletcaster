@@ -63,6 +63,7 @@ add_executable(BulletCaster
         ${GAME_SRC}/player/player_movement.c
         ${GAME_SRC}/player/player_view.c
         ${GAME_SRC}/render/framebuffer.c
+        ${GAME_SRC}/render/metrics_overlay.c
         ${GAME_SRC}/render/raycast.c
         ${GAME_SRC}/render/texture.c
         ${GAME_SRC}/render/video.c
