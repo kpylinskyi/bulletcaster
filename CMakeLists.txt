@@ -91,6 +91,75 @@ else()
     target_compile_options(BulletCaster PRIVATE /W4)
 endif()
 
+# shaders: GLSL -> SPIR-V, written next to the executable as shaders/*.spv
+# prefers a glslc / glslangValidator already on the system (Vulkan SDK, distro package),
+# otherwise builds glslang from source
+find_program(GLSLC_EXECUTABLE glslc)
+find_program(GLSLANG_EXECUTABLE NAMES glslangValidator glslang)
+
+if(GLSLC_EXECUTABLE)
+    set(SHADER_COMPILER ${GLSLC_EXECUTABLE})
+    set(SHADER_COMPILER_ARGS --target-env=vulkan1.0 -O)
+elseif(GLSLANG_EXECUTABLE)
+    set(SHADER_COMPILER ${GLSLANG_EXECUTABLE})
+    set(SHADER_COMPILER_ARGS -V --target-env vulkan1.0)
+else()
+    message(STATUS "No glslc / glslangValidator found, building glslang")
+
+    set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+    set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+    set(ENABLE_SPVREMAPPER OFF CACHE BOOL "" FORCE)
+    set(ENABLE_GLSLANG_BINARIES ON CACHE BOOL "" FORCE)
+    set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+
+    FetchContent_Declare(
+            glslang
+            GIT_REPOSITORY https://github.com/KhronosGroup/glslang.git
+            GIT_TAG 15.4.0
+            GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(glslang)
+
+    set(SHADER_COMPILER $<TARGET_FILE:glslang-standalone>)
+    set(SHADER_COMPILER_ARGS -V --target-env vulkan1.0)
+    set(SHADER_COMPILER_DEPENDS glslang-standalone)
+endif()
+
+get_property(GAME_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(GAME_MULTI_CONFIG)
+    set(SHADER_OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/shaders)
+else()
+    set(SHADER_OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/shaders)
+endif()
+
+set(GAME_SHADERS
+        world.vert
+        world.frag
+        sprite.vert
+        sprite.frag
+)
+set(GAME_SHADER_INCLUDES ${PROJECT_SOURCE_DIR}/shaders/camera.glsl)
+
+foreach(shader ${GAME_SHADERS})
+    set(shader_source ${PROJECT_SOURCE_DIR}/shaders/${shader})
+    set(shader_binary ${SHADER_OUTPUT_DIR}/${shader}.spv)
+
+    add_custom_command(
+            OUTPUT ${shader_binary}
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${SHADER_OUTPUT_DIR}
+            COMMAND ${SHADER_COMPILER} ${SHADER_COMPILER_ARGS} -o ${shader_binary} ${shader_source}
+            DEPENDS ${shader_source} ${GAME_SHADER_INCLUDES} ${SHADER_COMPILER_DEPENDS}
+            COMMENT "Compiling shader ${shader}"
+            VERBATIM
+    )
+
+    list(APPEND GAME_SHADER_BINARIES ${shader_binary})
+endforeach()
+
+add_custom_target(BulletCasterShaders DEPENDS ${GAME_SHADER_BINARIES})
+add_dependencies(BulletCaster BulletCasterShaders)
+
 target_link_libraries(BulletCaster PRIVATE SDL3::SDL3 SDL3_image::SDL3_image SDL3_mixer::SDL3_mixer)
 
 # link libm for math functions (tan, sqrt, ...)
