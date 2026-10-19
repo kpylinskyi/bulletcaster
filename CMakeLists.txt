@@ -56,6 +56,7 @@ add_executable(BulletCaster
         ${GAME_SRC}/audio/audio_catalog.c
         ${GAME_SRC}/audio/audio_effects_footstep.c
         ${GAME_SRC}/core/clock.c
+        ${GAME_SRC}/core/metrics.c
         ${GAME_SRC}/core/rand.c
         ${GAME_SRC}/input/input.c
         ${GAME_SRC}/player/player.c
