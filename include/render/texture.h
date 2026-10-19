@@ -6,21 +6,18 @@
 #define BULLETCASTER_TEXTURE_H
 
 #include <stdbool.h>
-#include <stdint.h>
 
 #include "world/sprite.h"
 #include "world/tile.h"
 
-typedef struct {
-    uint32_t *pixels;
-    int width;
-    int height;
-} Texture;
+// sprites are packed into layers of this size, smaller ones use the top-left corner
+#define SPRITE_TEXTURE_MAX_WIDTH  64
+#define SPRITE_TEXTURE_MAX_HEIGHT 64
 
+// requires video_init: textures are uploaded to the GPU
 bool texture_init(void);
 void texture_teardown(void);
-uint32_t texture_get_tile(TileTextureId id, int x, int y);
-uint32_t texture_get_sprite(SpriteTextureId id, int x, int y);
+
 int texture_get_sprite_width(SpriteTextureId id);
 int texture_get_sprite_height(SpriteTextureId id);
 

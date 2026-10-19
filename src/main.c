@@ -11,7 +11,6 @@
 #include "render/metrics_overlay.h"
 #include "render/raycast.h"
 #include "render/video.h"
-#include "render/video_effects.h"
 #include "render/texture.h"
 #include "audio/audio.h"
 
@@ -29,8 +28,8 @@ int main(const int argc, char* argv[]) {
 
     if (!audio_init()) goto cleanup;
     if (!video_init()) goto cleanup;
-    if (!video_effects_init()) goto cleanup;
     if (!texture_init()) goto cleanup;
+    if (!raycast_init()) goto cleanup;
     if (!input_init()) goto cleanup;
     if (!player_init()) goto cleanup;
 
@@ -74,8 +73,8 @@ int main(const int argc, char* argv[]) {
     exit_code = EXIT_SUCCESS;
 
 cleanup:
+    raycast_teardown();
     texture_teardown();
-    video_effects_teardown();
     video_teardown();
     audio_teardown();
     SDL_Quit();

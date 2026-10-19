@@ -3,386 +3,376 @@
 //
 
 #include <math.h>
-#include <string.h>
-#include <stdlib.h>
+
+#include <SDL3/SDL.h>
 
 #include "render/raycast.h"
 
+#include "render/shader.h"
+#include "render/texture.h"
+#include "render/texture_internal.h"
 #include "render/video.h"
-#include "render/video_effects.h"
+#include "render/video_internal.h"
 #include "player/player.h"
 #include "world/world.h"
-#include "core/algutil.h"
-#include "core/mathutil.h"
-#include "render/texture.h"
 
+// walls, floor and ceiling are ray cast per pixel in shaders/world.frag,
+// sprites are projected billboards in shaders/sprite.vert;
+// this file only feeds them the camera and the world
+
+// depth is linear distance / far plane, anything further is clamped to the far plane
+static const float raycast_depth_far = 256.0f;
+
+static const TileTextureId raycast_ceiling_tile = TILE_BLUE_BRICK_LIGHT;
+static const TileTextureId raycast_floor_tile = TILE_ROCK_DARK;
+
+_Static_assert(TILE_COUNT <= 256, "Map is uploaded as an 8-bit texture");
+
+// Must match shaders/camera.glsl (std140).
 typedef struct {
-    double pos_x, pos_y;
-    double dir_x, dir_y;
-    double plane_x, plane_y;
-    double pitch;
-    double camera_height;
-    int screen_width, screen_height;
-    double focal_length;
-    int horizon_y;
-    int sprite_count;
-    double* z_buffer;
-    int* sprite_order;
-    double* sprite_distance;
-} RenderContext;
+    float pos_dir[4];
+    float plane_screen[4];
+    float projection[4];
+    Sint32 surfaces[4];
+} CameraUniforms;
 
+// Must match SpriteInstance in shaders/sprite.vert (std430).
 typedef struct {
-    double dir_x, dir_y;
-} Ray;
+    float world[4];
+    float texture[4];
+} SpriteInstance;
 
-typedef struct {
-    double left_x, left_y;
-    double right_x, right_y;
-} FloorRays;
+static SDL_GPUGraphicsPipeline *world_pipeline = NULL;
+static SDL_GPUGraphicsPipeline *sprite_pipeline = NULL;
+static SDL_GPUSampler *nearest_sampler = NULL;
+static SDL_GPUTexture *map_texture = NULL;
 
-typedef struct {
-    int map_x, map_y;
-    int texture_id;
-    int texture_x;
-    bool side;
-    double distance;
-} WallHit;
+static SDL_GPUBuffer *sprite_buffer = NULL;
+static SDL_GPUTransferBuffer *sprite_transfer = NULL;
+static int sprite_capacity = 0;
 
-typedef struct {
-    double projected_height;
-    int draw_start, draw_end;
-} WallProjection;
+static SDL_GPUGraphicsPipeline *create_pipeline(
+    SDL_GPUDevice *device,
+    const char *vertex_name, const ShaderResources vertex_resources,
+    const char *fragment_name, const ShaderResources fragment_resources,
+    const SDL_GPUCompareOp depth_compare
+) {
+    SDL_GPUShader *vertex = shader_load(device, vertex_name, vertex_resources);
+    SDL_GPUShader *fragment = shader_load(device, fragment_name, fragment_resources);
 
-typedef struct {
-    double step_x, step_y;
-    double world_x, world_y;
-} FloorRow;
+    SDL_GPUGraphicsPipeline *pipeline = NULL;
 
-static uint32_t get_darker_color(uint32_t color) {
-    const uint8_t r = (uint8_t)((color >> 24) & 0xFF);
-    const uint8_t g = (uint8_t)((color >> 16) & 0xFF);
-    const uint8_t b = (uint8_t)((color >> 8) & 0xFF);
-    const uint8_t a = (uint8_t)(color & 0xFF);
+    if (vertex && fragment) {
+        pipeline = SDL_CreateGPUGraphicsPipeline(device, &(SDL_GPUGraphicsPipelineCreateInfo) {
+            .vertex_shader = vertex,
+            .fragment_shader = fragment,
+            .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+            .rasterizer_state = {
+                .fill_mode = SDL_GPU_FILLMODE_FILL,
+                .cull_mode = SDL_GPU_CULLMODE_NONE
+            },
+            .depth_stencil_state = {
+                .compare_op = depth_compare,
+                .enable_depth_test = true,
+                .enable_depth_write = true
+            },
+            .target_info = {
+                .color_target_descriptions = &(SDL_GPUColorTargetDescription) {
+                    .format = VIDEO_SCENE_COLOR_FORMAT
+                },
+                .num_color_targets = 1,
+                .depth_stencil_format = video_internal_get_scene_depth_format(),
+                .has_depth_stencil_target = true
+            }
+        });
 
-    return (r * 3u / 4u << 24) |
-           (g * 3u / 4u << 16) |
-           (b * 3u / 4u << 8)  |
-           (uint32_t)a;
-}
-
-static RenderContext* get_render_context(void) {
-    RenderContext *ctx = malloc(sizeof(RenderContext));
-    ctx->pos_x = player_get_pos_x();
-    ctx->pos_y = player_get_pos_y();
-    ctx->dir_x = player_get_dir_x();
-    ctx->dir_y = player_get_dir_y();
-    ctx->plane_x = player_get_plane_x();
-    ctx->plane_y = player_get_plane_y();
-    ctx->pitch = player_get_pitch_offset();
-    ctx->camera_height = player_get_height_offset();
-    ctx->screen_width = video_get_width();
-    ctx->screen_height = video_get_height();
-    ctx->focal_length = ctx->screen_width / (2 * hypot(ctx->plane_x, ctx->plane_y));
-    ctx->horizon_y = ctx->screen_height / 2
-                    + (int) lround(ctx->focal_length * tan(ctx->pitch))
-                    + (int) lround(player_get_bob_offset());
-    // sprites
-    ctx->sprite_count = world_get_sprites_count();
-    ctx->z_buffer = (double *) malloc((size_t)ctx->screen_width * sizeof(*ctx->z_buffer));
-    ctx->sprite_order = (int *) malloc((size_t)ctx->sprite_count * sizeof(*ctx->sprite_order));
-    ctx->sprite_distance = (double *) malloc((size_t)ctx->sprite_count * sizeof(*ctx->sprite_distance));
-    return ctx;
-}
-
-static void destroy_render_context(RenderContext *ctx) {
-    free(ctx->z_buffer);
-    free(ctx->sprite_order);
-    free(ctx->sprite_distance);
-    free(ctx);
-}
-
-static Ray calculate_ray(const int x, const RenderContext *ctx) {
-    const double camera_x = 2.0 * x / (double)ctx->screen_width - 1.0;
-    Ray ray;
-    ray.dir_x = ctx->dir_x + ctx->plane_x * camera_x;
-    ray.dir_y = ctx->dir_y + ctx->plane_y * camera_x;
-    return ray;
-}
-
-static WallHit perform_dda(const Ray *ray, const RenderContext *ctx) {
-    int map_x = (int) ctx->pos_x;
-    int map_y = (int) ctx->pos_y;
-
-    const double delta_dist_x = ray->dir_x == 0.0 ? 1e30 : fabs(1.0 / ray->dir_x);
-    const double delta_dist_y = ray->dir_y == 0.0 ? 1e30 : fabs(1.0 / ray->dir_y);
-
-    int step_x, step_y;
-    double side_dist_x, side_dist_y;
-
-    if (ray->dir_x < 0.0) {
-        step_x = -1;
-        side_dist_x = (ctx->pos_x - map_x) * delta_dist_x;
-    } else {
-        step_x = 1;
-        side_dist_x = (map_x + 1.0 - ctx->pos_x) * delta_dist_x;
-    }
-
-    if (ray->dir_y < 0.0) {
-        step_y = -1;
-        side_dist_y = (ctx->pos_y - map_y) * delta_dist_y;
-    } else {
-        step_y = 1;
-        side_dist_y = (map_y + 1.0 - ctx->pos_y) * delta_dist_y;
-    }
-
-    bool hit = false;
-    bool side = false;
-
-    while (!hit) {
-        if (side_dist_x < side_dist_y) {
-            side_dist_x += delta_dist_x;
-            map_x += step_x;
-            side = false;
-        } else {
-            side_dist_y += delta_dist_y;
-            map_y += step_y;
-            side = true;
+        if (!pipeline) {
+            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create pipeline '%s' + '%s': %s",
+                vertex_name, fragment_name, SDL_GetError());
         }
-
-        if (world_get_map(map_x, map_y) > 0) hit = true;
     }
 
-    const double perp_wall_dist = side ? side_dist_y - delta_dist_y : side_dist_x - delta_dist_x;
+    if (vertex) SDL_ReleaseGPUShader(device, vertex);
+    if (fragment) SDL_ReleaseGPUShader(device, fragment);
 
-    double wall_x = side == 0
-                    ? ctx->pos_y + perp_wall_dist * ray->dir_y
-                    : ctx->pos_x + perp_wall_dist * ray->dir_x;
-
-    wall_x -= floor(wall_x);
-
-    int texture_x = (int)(wall_x * (double)TILE_TEXTURE_WIDTH);
-    if (side == 0 && ray->dir_x > 0) texture_x = TILE_TEXTURE_WIDTH - texture_x - 1;
-    if (side == 1 && ray->dir_y < 0) texture_x = TILE_TEXTURE_WIDTH - texture_x - 1;
-
-    WallHit hit_info;
-    hit_info.map_x = map_x;
-    hit_info.map_y = map_y;
-    hit_info.texture_id = world_get_map(map_x, map_y) - 1; // texture IDs start from 0
-    hit_info.texture_x = texture_x;
-    hit_info.side = side;
-    hit_info.distance = perp_wall_dist;
-
-    return hit_info;
+    return pipeline;
 }
 
-static void sort_sprites(const RenderContext *ctx) {
-    const double pos_x = ctx->pos_x;
-    const double pos_y = ctx->pos_y;
+static bool upload_map(SDL_GPUDevice *device) {
+    map_texture = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
+        .type = SDL_GPU_TEXTURETYPE_2D,
+        // integer formats can't be sampled, so cells are stored normalized and
+        // turned back into integers in the shader (shaders/world.frag, map_at)
+        .format = SDL_GPU_TEXTUREFORMAT_R8_UNORM,
+        .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
+        .width = MAP_W,
+        .height = MAP_H,
+        .layer_count_or_depth = 1,
+        .num_levels = 1
+    });
+    if (!map_texture) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create map texture: %s", SDL_GetError());
+        return false;
+    }
 
-    for (int i = 0; i < ctx->sprite_count; ++i) {
-        ctx->sprite_order[i] = i;
+    SDL_GPUTransferBuffer *transfer = SDL_CreateGPUTransferBuffer(device, &(SDL_GPUTransferBufferCreateInfo) {
+        .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+        .size = MAP_W * MAP_H
+    });
+    if (!transfer) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create map transfer buffer: %s", SDL_GetError());
+        return false;
+    }
 
+    Uint8 *cells = SDL_MapGPUTransferBuffer(device, transfer, false);
+    if (!cells) {
+        SDL_ReleaseGPUTransferBuffer(device, transfer);
+        return false;
+    }
+
+    for (int y = 0; y < MAP_H; ++y) {
+        for (int x = 0; x < MAP_W; ++x) {
+            cells[y * MAP_W + x] = (Uint8) world_get_map(x, y);
+        }
+    }
+    SDL_UnmapGPUTransferBuffer(device, transfer);
+
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(device);
+    if (!cmd) {
+        SDL_ReleaseGPUTransferBuffer(device, transfer);
+        return false;
+    }
+
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+    SDL_UploadToGPUTexture(copy,
+        &(SDL_GPUTextureTransferInfo) { .transfer_buffer = transfer },
+        &(SDL_GPUTextureRegion) { .texture = map_texture, .w = MAP_W, .h = MAP_H, .d = 1 },
+        false);
+    SDL_EndGPUCopyPass(copy);
+
+    const bool ok = SDL_SubmitGPUCommandBuffer(cmd);
+    SDL_ReleaseGPUTransferBuffer(device, transfer);
+
+    return ok;
+}
+
+static bool create_sprite_buffers(SDL_GPUDevice *device) {
+    sprite_capacity = world_get_sprites_count();
+    if (sprite_capacity <= 0) return true;
+
+    const Uint32 size = (Uint32) sprite_capacity * (Uint32) sizeof(SpriteInstance);
+
+    sprite_buffer = SDL_CreateGPUBuffer(device, &(SDL_GPUBufferCreateInfo) {
+        .usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ,
+        .size = size
+    });
+    sprite_transfer = SDL_CreateGPUTransferBuffer(device, &(SDL_GPUTransferBufferCreateInfo) {
+        .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+        .size = size
+    });
+
+    if (!sprite_buffer || !sprite_transfer) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create sprite buffers: %s", SDL_GetError());
+        return false;
+    }
+
+    return true;
+}
+
+bool raycast_init(void) {
+    SDL_GPUDevice *device = video_internal_get_device();
+    if (!device) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize raycaster without a GPU device");
+        return false;
+    }
+
+    world_pipeline = create_pipeline(device,
+        "world.vert", (ShaderResources) {0},
+        "world.frag", (ShaderResources) { .samplers = 2, .uniform_buffers = 1 },
+        SDL_GPU_COMPAREOP_ALWAYS);
+
+    sprite_pipeline = create_pipeline(device,
+        "sprite.vert", (ShaderResources) { .storage_buffers = 1, .uniform_buffers = 1 },
+        "sprite.frag", (ShaderResources) { .samplers = 1 },
+        SDL_GPU_COMPAREOP_LESS);
+
+    nearest_sampler = SDL_CreateGPUSampler(device, &(SDL_GPUSamplerCreateInfo) {
+        .min_filter = SDL_GPU_FILTER_NEAREST,
+        .mag_filter = SDL_GPU_FILTER_NEAREST,
+        .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+        .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+        .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+        .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
+    });
+
+    if (!world_pipeline || !sprite_pipeline || !nearest_sampler ||
+        !upload_map(device) || !create_sprite_buffers(device)) {
+        raycast_teardown();
+        return false;
+    }
+
+    return true;
+}
+
+void raycast_teardown(void) {
+    SDL_GPUDevice *device = video_internal_get_device();
+
+    if (device) {
+        SDL_WaitForGPUIdle(device);
+
+        if (world_pipeline) SDL_ReleaseGPUGraphicsPipeline(device, world_pipeline);
+        if (sprite_pipeline) SDL_ReleaseGPUGraphicsPipeline(device, sprite_pipeline);
+        if (nearest_sampler) SDL_ReleaseGPUSampler(device, nearest_sampler);
+        if (map_texture) SDL_ReleaseGPUTexture(device, map_texture);
+        if (sprite_buffer) SDL_ReleaseGPUBuffer(device, sprite_buffer);
+        if (sprite_transfer) SDL_ReleaseGPUTransferBuffer(device, sprite_transfer);
+    }
+
+    world_pipeline = NULL;
+    sprite_pipeline = NULL;
+    nearest_sampler = NULL;
+    map_texture = NULL;
+    sprite_buffer = NULL;
+    sprite_transfer = NULL;
+    sprite_capacity = 0;
+}
+
+static CameraUniforms get_camera_uniforms(void) {
+    const double plane_x = player_get_plane_x();
+    const double plane_y = player_get_plane_y();
+    const int screen_width = video_get_width();
+    const int screen_height = video_get_height();
+
+    const double focal_length = screen_width / (2 * hypot(plane_x, plane_y));
+    const int horizon_y = screen_height / 2
+                        + (int) lround(focal_length * tan(player_get_pitch_offset()))
+                        + (int) lround(player_get_bob_offset());
+
+    return (CameraUniforms) {
+        .pos_dir = {
+            (float) player_get_pos_x(), (float) player_get_pos_y(),
+            (float) player_get_dir_x(), (float) player_get_dir_y()
+        },
+        .plane_screen = {
+            (float) plane_x, (float) plane_y,
+            (float) screen_width, (float) screen_height
+        },
+        .projection = {
+            (float) player_get_height_offset(),
+            (float) focal_length,
+            (float) horizon_y,
+            raycast_depth_far
+        },
+        .surfaces = {
+            raycast_ceiling_tile,
+            raycast_floor_tile,
+            MAP_W,
+            MAP_H
+        }
+    };
+}
+
+static int upload_sprites(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd) {
+    if (sprite_capacity <= 0) return 0;
+
+    SpriteInstance *instances = SDL_MapGPUTransferBuffer(device, sprite_transfer, true);
+    if (!instances) return 0;
+
+    int count = 0;
+    for (int i = 0; i < sprite_capacity; ++i) {
         const Sprite sprite = world_get_sprite(i);
-        const double dx = pos_x - sprite.x;
-        const double dy = pos_y - sprite.y;
-        ctx->sprite_distance[i] = dx * dx + dy * dy;
-    }
-
-    ALGUTIL_INSERTION_SORT_BY_VALUE(int, double, ctx->sprite_order, ctx->sprite_distance, ctx->sprite_count, ALGUTIL_GREATER);
-}
-
-static WallProjection calculate_wall_projection(const WallHit *hit, const RenderContext *ctx) {
-    WallProjection proj;
-    proj.projected_height = hit->distance > 0
-                            ? ctx->focal_length / hit->distance
-                            : ctx->screen_height;
-
-    const double wall_top = ctx->horizon_y - (1.0 - ctx->camera_height) * proj.projected_height;
-    const double wall_bottom = wall_top + proj.projected_height;
-
-    proj.draw_start = CLAMP((int)wall_top, 0, ctx->screen_height - 1);
-    proj.draw_end = CLAMP((int)wall_bottom, 0, ctx->screen_height - 1);
-
-    return proj;
-}
-
-static void draw_wall_column(const int screen_x, const RenderContext *ctx,  const WallHit *hit, const WallProjection *proj) {
-    const double step = TILE_TEXTURE_HEIGHT / proj->projected_height;
-    const double wall_top = ctx->horizon_y - (1.0 - ctx->camera_height) * proj->projected_height;
-    double texture_pos = (proj->draw_start - wall_top) * step;
-
-    for (int y = proj->draw_start; y <= proj->draw_end; ++y) {
-        const int texture_y = (int)texture_pos & (TILE_TEXTURE_HEIGHT - 1);
-        texture_pos += step;
-        uint32_t color = texture_get_tile( (TileTextureId) hit->texture_id, hit->texture_x, texture_y);
-
-        // make color darker for y-side walls
-        if (hit->side) color = get_darker_color(color);
-
-        video_draw_point(screen_x, y, color);
-    }
-}
-
-static FloorRays calculate_floor_rays(const RenderContext *ctx) {
-    FloorRays rays;
-
-    // rayDir for leftmost ray (x = 0) and rightmost ray (x = w)
-    rays.left_x = ctx->dir_x - ctx->plane_x;
-    rays.left_y = ctx->dir_y - ctx->plane_y;
-    rays.right_x = ctx->dir_x + ctx->plane_x;
-    rays.right_y = ctx->dir_y + ctx->plane_y;
-
-    return rays;
-}
-
-static FloorRow calculate_floor_row(const int y, const bool is_ceiling, const RenderContext *ctx, const FloorRays *rays) {
-    FloorRow row;
-
-    const double p = (double)y + 0.5 - ctx->horizon_y;
-    const double plane_height = is_ceiling ? 1.0 - ctx->camera_height : ctx->camera_height;
-    const double pos_z = plane_height * ctx->focal_length;
-    const double row_distance = pos_z / fabs(p);
-
-    // calculate the real world step vector we have to add for each x (parallel to camera plane)
-    // adding step by step avoids multiplications with a weight in the inner loop
-    row.step_x = row_distance * (rays->right_x - rays->left_x) / ctx->screen_width;
-    row.step_y = row_distance * (rays->right_y - rays->left_y) / ctx->screen_width;
-
-    // real world coordinates of the leftmost column. This will be updated as we step to the right.
-    row.world_x = ctx->pos_x + row_distance * rays->left_x;
-    row.world_y = ctx->pos_y + row_distance * rays->left_y;
-
-    return row;
-}
-
-static void draw_floor_or_ceiling(int x, int y, FloorRow *row, const bool is_ceiling) {
-    // the cell coord is simply got from the integer parts of floorX and floorY
-    const int cell_x = (int) floor(row->world_x);
-    const int cell_y = (int) floor(row->world_y);
-
-    // get the texture coordinate from the fractional part
-    const int tx = (int)(TILE_TEXTURE_WIDTH * (row->world_x - cell_x)) & (TILE_TEXTURE_WIDTH - 1);
-    const int ty = (int)(TILE_TEXTURE_HEIGHT * (row->world_y - cell_y)) & (TILE_TEXTURE_HEIGHT - 1);
-
-    row->world_x += row->step_x;
-    row->world_y += row->step_y;
-
-    // choose texture and draw the pixel
-    const int texture_id = is_ceiling ? TILE_BLUE_BRICK_LIGHT : TILE_ROCK_DARK;
-    uint32_t color = texture_get_tile( (TileTextureId) texture_id, tx, ty);
-    color = get_darker_color(color);
-    video_draw_point(x, y, color);
-}
-
-static void raycast_render_wall(const RenderContext * const ctx) {
-    for ( int x = 0; x < ctx->screen_width; x++ ) {
-        // calculate ray position and direction
-        Ray ray = calculate_ray(x, ctx);
-
-        // perform DDA to find wall hit
-        WallHit hit = perform_dda(&ray, ctx);
-
-        // z buffer
-        ctx->z_buffer[x] = hit.distance;
-
-        // calculate wall projection
-        WallProjection proj = calculate_wall_projection(&hit, ctx);
-
-        // draw the wall column
-        draw_wall_column(x, ctx, &hit, &proj);
-    }
-}
-
-static void raycast_render_floor_ceiling(const RenderContext * const ctx) {
-    const FloorRays floor_rays = calculate_floor_rays(ctx);
-
-    for (int y = 0; y < ctx->screen_height; ++y) {
-        const bool is_ceiling = y < ctx->horizon_y;
-        FloorRow floor_row = calculate_floor_row(y, is_ceiling, ctx, &floor_rays);
-
-        for (int x = 0; x < ctx->screen_width; ++x) {
-            draw_floor_or_ceiling(x, y, &floor_row, is_ceiling);
-        }
-    }
-}
-
-static void raycast_render_sprite(const RenderContext * const ctx) {
-    sort_sprites(ctx);
-
-    for (int i = 0; i < ctx->sprite_count; ++i) {
-        const Sprite sprite = world_get_sprite(ctx->sprite_order[i]);
-
-        //translate sprite position to relative to camera
-        const double sprite_x = sprite.x - ctx->pos_x;
-        const double sprite_y = sprite.y - ctx->pos_y;
-
-        //transform sprite with the inverse camera matrix
-        // [ planeX   dirX ] -1                                       [ dirY      -dirX ]
-        // [               ]       =  1/(planeX*dirY-dirX*planeY) *   [                 ]
-        // [ planeY   dirY ]                                          [ -planeY  planeX ]
-
-        const double inv_det = 1.0 / (ctx->plane_x * ctx->dir_y - ctx->plane_y * ctx->dir_x); //required for correct matrix multiplication
-        const double transform_x = inv_det * (ctx->dir_y * sprite_x - ctx->dir_x * sprite_y);
-        const double transform_y = inv_det * (-ctx->plane_y * sprite_x + ctx->plane_x * sprite_y); //this is actually the depth inside the screen, that what Z is in 3D
-        if (transform_y <= 0.0) continue;
 
         const int texture_width = texture_get_sprite_width(sprite.texture);
         const int texture_height = texture_get_sprite_height(sprite.texture);
         if (texture_width <= 0 || texture_height <= 0) continue;
 
-        const double world_height = (double) texture_height / TILE_TEXTURE_HEIGHT;
-        const double world_width = (double) texture_width / TILE_TEXTURE_WIDTH;
-
-        const double projection_scale = ctx->focal_length / transform_y;
-        const double projected_height = world_height * projection_scale;
-        const double projected_width = world_width * projection_scale;
-
-        const double screen_x = ctx->screen_width / 2.0 * (1.0 + transform_x / transform_y);
-
-        const double left = screen_x - projected_width / 2.0;
-        const double bottom = ctx->horizon_y + ctx->camera_height * projection_scale;
-        const double top = bottom - projected_height;
-
-        const double clipped_left = CLAMP(left, 0.0, (double)ctx->screen_width);
-        const double clipped_right = CLAMP(left + projected_width, 0.0, (double)ctx->screen_width);
-        const double clipped_top = CLAMP(top, 0.0, (double)ctx->screen_height);
-        const double clipped_bottom = CLAMP(top + projected_height, 0.0, (double)ctx->screen_height);
-
-        const int draw_x_start = (int)clipped_left;
-        const int draw_x_end = (int)clipped_right;
-        const int draw_y_start = (int)clipped_top;
-        const int draw_y_end = (int)clipped_bottom;
-
-        if (draw_x_start >= draw_x_end || draw_y_start >= draw_y_end) continue;
-
-        for (int stripe = draw_x_start; stripe < draw_x_end; ++stripe) {
-            const int tex_x = CLAMP((int)(((stripe - left) / projected_width) * (double)texture_width), 0, texture_width - 1);
-
-            if (transform_y >= ctx->z_buffer[stripe]) continue;
-
-            for (int y = draw_y_start; y < draw_y_end; ++y) {
-                const int tex_y = CLAMP((int)(((y - top) / projected_height) * (double)texture_height), 0, texture_height - 1);
-                const uint32_t color = texture_get_sprite(sprite.texture, tex_x, tex_y);
-
-                if ((color & 0xFFu) != 0u) {
-                    video_draw_point(stripe, y, color);
-                }
+        instances[count++] = (SpriteInstance) {
+            .world = {
+                (float) sprite.x,
+                (float) sprite.y,
+                (float) texture_width / TILE_TEXTURE_WIDTH,
+                (float) texture_height / TILE_TEXTURE_HEIGHT
+            },
+            .texture = {
+                (float) texture_width,
+                (float) texture_height,
+                (float) sprite.texture,
+                0.0f
             }
-        }
+        };
     }
+
+    SDL_UnmapGPUTransferBuffer(device, sprite_transfer);
+
+    if (count == 0) return 0;
+
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+    SDL_UploadToGPUBuffer(copy,
+        &(SDL_GPUTransferBufferLocation) { .transfer_buffer = sprite_transfer },
+        &(SDL_GPUBufferRegion) {
+            .buffer = sprite_buffer,
+            .size = (Uint32) count * (Uint32) sizeof(SpriteInstance)
+        },
+        true);
+    SDL_EndGPUCopyPass(copy);
+
+    return count;
 }
 
 void raycast_render(void) {
-    video_clear();
+    SDL_GPUDevice *device = video_internal_get_device();
+    if (!device || !world_pipeline) return;
 
-    RenderContext * const context = get_render_context();
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(device);
+    if (!cmd) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to acquire command buffer: %s", SDL_GetError());
+        return;
+    }
 
-    raycast_render_floor_ceiling(context);
-    raycast_render_wall(context);
-    raycast_render_sprite(context);
+    const CameraUniforms camera = get_camera_uniforms();
+    SDL_PushGPUVertexUniformData(cmd, 0, &camera, sizeof(camera));
+    SDL_PushGPUFragmentUniformData(cmd, 0, &camera, sizeof(camera));
 
-    video_effects_apply_roll(player_get_tilt_offset());
-    video_effects_apply_shear(player_get_shear_offset());
+    const int sprite_count = upload_sprites(device, cmd);
 
-    destroy_render_context(context);
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd,
+        &(SDL_GPUColorTargetInfo) {
+            .texture = video_internal_get_scene_color(),
+            // the world pass writes every pixel
+            .load_op = SDL_GPU_LOADOP_DONT_CARE,
+            .store_op = SDL_GPU_STOREOP_STORE
+        },
+        1,
+        &(SDL_GPUDepthStencilTargetInfo) {
+            .texture = video_internal_get_scene_depth(),
+            .clear_depth = 1.0f,
+            .load_op = SDL_GPU_LOADOP_CLEAR,
+            .store_op = SDL_GPU_STOREOP_DONT_CARE,
+            .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
+            .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE
+        });
+
+    // walls, floor and ceiling
+    SDL_BindGPUGraphicsPipeline(pass, world_pipeline);
+    SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[]) {
+        { .texture = map_texture, .sampler = nearest_sampler },
+        { .texture = texture_internal_get_tiles(), .sampler = nearest_sampler }
+    }, 2);
+    SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+
+    // sprites, occluded by the wall distance the world pass wrote to depth
+    if (sprite_count > 0) {
+        SDL_BindGPUGraphicsPipeline(pass, sprite_pipeline);
+        SDL_BindGPUVertexStorageBuffers(pass, 0, &sprite_buffer, 1);
+        SDL_BindGPUFragmentSamplers(pass, 0, &(SDL_GPUTextureSamplerBinding) {
+            .texture = texture_internal_get_sprites(),
+            .sampler = nearest_sampler
+        }, 1);
+        SDL_DrawGPUPrimitives(pass, 6, (Uint32) sprite_count, 0, 0);
+    }
+
+    SDL_EndGPURenderPass(pass);
+    SDL_SubmitGPUCommandBuffer(cmd);
+
+    video_set_view_transform(player_get_tilt_offset(), player_get_shear_offset());
 }

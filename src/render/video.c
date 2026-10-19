@@ -3,25 +3,100 @@
 //
 
 #include "render/video.h"
-#include "render/framebuffer.h"
-#include "render/framebuffer_internal.h"
+#include "render/video_internal.h"
 
 #include <SDL3/SDL.h>
 
-static SDL_Window *window = NULL;
-static SDL_Renderer *renderer = NULL;
-static SDL_Texture *texture = NULL;
+#include <math.h>
+
+enum {
+    VIDEO_WIDTH = 1920,
+    VIDEO_HEIGHT = 1280
+};
 
 enum {
     DEBUG_TEXT_MAX_LINES = 16,
     DEBUG_TEXT_MAX_CHARS = 64
 };
 
+#ifdef NDEBUG
+static const bool gpu_debug_mode = false;
+#else
+static const bool gpu_debug_mode = true;
+#endif
+
+static SDL_Window *window = NULL;
+static SDL_GPUDevice *device = NULL;
+static SDL_Renderer *renderer = NULL;
+
+static SDL_GPUTexture *scene_color = NULL;
+static SDL_GPUTexture *scene_depth = NULL;
+static SDL_GPUTextureFormat scene_depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
+// renderer-side view of scene_color, used to composite it onto the window
+static SDL_Texture *scene_texture = NULL;
+
+static double view_roll = 0.0;
+static double view_shear = 0.0;
+
 static const float debug_text_scale = 3.0f;
 static const float debug_text_padding = 4.0f;
 
 static char debug_text_lines[DEBUG_TEXT_MAX_LINES][DEBUG_TEXT_MAX_CHARS];
 static int debug_text_line_count = 0;
+
+static bool create_scene_targets(void) {
+    scene_color = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
+        .type = SDL_GPU_TEXTURETYPE_2D,
+        .format = VIDEO_SCENE_COLOR_FORMAT,
+        .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
+        .width = VIDEO_WIDTH,
+        .height = VIDEO_HEIGHT,
+        .layer_count_or_depth = 1,
+        .num_levels = 1
+    });
+    if (!scene_color) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene color target: %s", SDL_GetError());
+        return false;
+    }
+
+    scene_depth_format = SDL_GPUTextureSupportsFormat(
+        device,
+        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+        SDL_GPU_TEXTURETYPE_2D,
+        SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET
+    ) ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT : SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+
+    scene_depth = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
+        .type = SDL_GPU_TEXTURETYPE_2D,
+        .format = scene_depth_format,
+        .usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
+        .width = VIDEO_WIDTH,
+        .height = VIDEO_HEIGHT,
+        .layer_count_or_depth = 1,
+        .num_levels = 1
+    });
+    if (!scene_depth) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene depth target: %s", SDL_GetError());
+        return false;
+    }
+
+    const SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, scene_color);
+    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
+    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, VIDEO_WIDTH);
+    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, VIDEO_HEIGHT);
+    scene_texture = SDL_CreateTextureWithProperties(renderer, props);
+    SDL_DestroyProperties(props);
+
+    if (!scene_texture) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to wrap scene target: %s", SDL_GetError());
+        return false;
+    }
+
+    SDL_SetTextureBlendMode(scene_texture, SDL_BLENDMODE_NONE);
+
+    return true;
+}
 
 bool video_init(void) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
@@ -36,8 +111,8 @@ bool video_init(void) {
 
     window = SDL_CreateWindow(
         "Bullet Caster",
-        FRAMEBUFFER_WIDTH,
-        FRAMEBUFFER_HEIGHT,
+        VIDEO_WIDTH,
+        VIDEO_HEIGHT,
         SDL_WINDOW_RESIZABLE
     );
     if (!window) {
@@ -50,7 +125,25 @@ bool video_init(void) {
         goto fail;
     }
 
-    renderer = SDL_CreateRenderer(window, NULL);
+    device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, gpu_debug_mode, NULL);
+    if (!device) {
+        SDL_LogError(
+            SDL_LOG_CATEGORY_RENDER,
+            "Failed to create GPU device: %s",
+            SDL_GetError()
+        );
+
+        goto fail;
+    }
+
+    const SDL_PropertiesID device_props = SDL_GetGPUDeviceProperties(device);
+    SDL_Log("GPU: %s (%s, %s)",
+        SDL_GetStringProperty(device_props, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown"),
+        SDL_GetGPUDeviceDriver(device),
+        SDL_GetStringProperty(device_props, SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING, "unknown driver"));
+
+    // the 2D renderer shares our device, so it can composite the scene texture
+    renderer = SDL_CreateGPURenderer(device, window);
     if (!renderer) {
         SDL_LogError(
             SDL_LOG_CATEGORY_RENDER,
@@ -61,31 +154,16 @@ bool video_init(void) {
         goto fail;
     }
 
+    SDL_SetRenderVSync(renderer, SDL_RENDERER_VSYNC_DISABLED);
+
     SDL_SetRenderLogicalPresentation(
         renderer,
-        FRAMEBUFFER_WIDTH,
-        FRAMEBUFFER_HEIGHT,
+        VIDEO_WIDTH,
+        VIDEO_HEIGHT,
         SDL_LOGICAL_PRESENTATION_LETTERBOX
     );
 
-    if (!framebuffer_init()) {
-        goto fail;
-    }
-
-    texture = SDL_CreateTexture(
-        renderer,
-        SDL_PIXELFORMAT_RGBA8888,
-        SDL_TEXTUREACCESS_STREAMING,
-        FRAMEBUFFER_WIDTH,
-        FRAMEBUFFER_HEIGHT
-    );
-    if (!texture) {
-        SDL_LogError(
-            SDL_LOG_CATEGORY_RENDER,
-            "Failed to create texture: %s",
-            SDL_GetError()
-        );
-
+    if (!create_scene_targets()) {
         goto fail;
     }
 
@@ -103,24 +181,9 @@ void video_set_mouse_relative_mode(const bool enabled) {
     }
 }
 
-void video_clear(void) {
-    framebuffer_clear();
-}
-
-void video_draw_point(const int x_pos, const int y_pos, const uint32_t color) {
-    framebuffer_set_pixel(x_pos, y_pos, color);
-}
-
-void video_draw_vline(const int x_pos, const int y_start, const int y_end, const uint32_t color) {
-    framebuffer_set_vertical_line(x_pos, y_start, y_end, color);
-}
-
-void video_draw_rect(const int x_pos, const int y_pos, const int width, const int height, const uint32_t color) {
-    if (width <= 0 || height <= 0) return;
-
-    for (int x = x_pos; x < x_pos + width; ++x) {
-        video_draw_vline(x, y_pos, y_pos + height - 1, color);
-    }
+void video_set_view_transform(const double roll_angle, const double shear_amount) {
+    view_roll = isfinite(roll_angle) ? roll_angle : 0.0;
+    view_shear = isfinite(shear_amount) ? shear_amount : 0.0;
 }
 
 void video_debug_text(const char *fmt, ...) {
@@ -171,20 +234,42 @@ static void video_render_debug_text(void) {
     debug_text_line_count = 0;
 }
 
+// where a scene pixel lands on screen: un-roll around the center, then shear rows sideways
+static SDL_FPoint view_transform_point(const double x, const double y) {
+    const double center_x = VIDEO_WIDTH / 2.0;
+    const double center_y = VIDEO_HEIGHT / 2.0;
+    const double cosine = cos(view_roll);
+    const double sine = sin(view_roll);
+
+    const double offset_x = x - center_x;
+    const double offset_y = y - center_y;
+    const double rolled_x = center_x + cosine * offset_x - sine * offset_y;
+    const double rolled_y = center_y + sine * offset_x + cosine * offset_y;
+
+    return (SDL_FPoint) {
+        (float) (rolled_x + view_shear * (rolled_y - center_y)),
+        (float) rolled_y
+    };
+}
+
 void video_present(void) {
-    uint32_t *pixels = framebuffer_internal_get_pixels();
-    if (!texture || !renderer || !pixels) return;
+    if (!renderer || !scene_texture) return;
 
-    SDL_UpdateTexture(
-        texture,
-        NULL,
-        pixels,
-        FRAMEBUFFER_WIDTH * (int)sizeof(*pixels)
-    );
-
+    // letterbox bars
     SDL_SetRenderDrawColor(renderer, 111, 111, 111, 255);
     SDL_RenderClear(renderer);
-    SDL_RenderTexture(renderer, texture, NULL, NULL);
+
+    // black where roll/shear pulls the scene away from the edges
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderFillRect(renderer, NULL);
+
+    // roll and shear are both affine, so the whole effect is one textured parallelogram
+    const SDL_FPoint origin = view_transform_point(0.0, 0.0);
+    const SDL_FPoint right = view_transform_point(VIDEO_WIDTH, 0.0);
+    const SDL_FPoint down = view_transform_point(0.0, VIDEO_HEIGHT);
+    SDL_RenderTextureAffine(renderer, scene_texture, NULL, &origin, &right, &down);
+
     video_render_debug_text();
 
     SDL_RenderPresent(renderer);
@@ -193,28 +278,57 @@ void video_present(void) {
 void video_teardown(void) {
     video_set_mouse_relative_mode(false);
 
-    if ( texture )
-        SDL_DestroyTexture(texture);
+    if (device)
+        SDL_WaitForGPUIdle(device);
 
-    if ( renderer )
+    if (scene_texture)
+        SDL_DestroyTexture(scene_texture);
+
+    if (renderer)
         SDL_DestroyRenderer(renderer);
 
-    if ( window )
-        SDL_DestroyWindow(window);
+    if (scene_color)
+        SDL_ReleaseGPUTexture(device, scene_color);
 
-    framebuffer_teardown();
+    if (scene_depth)
+        SDL_ReleaseGPUTexture(device, scene_depth);
+
+    if (device)
+        SDL_DestroyGPUDevice(device);
+
+    if (window)
+        SDL_DestroyWindow(window);
 
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 
-    texture = NULL;
+    scene_texture = NULL;
+    scene_color = NULL;
+    scene_depth = NULL;
     renderer = NULL;
+    device = NULL;
     window = NULL;
 }
 
+SDL_GPUDevice *video_internal_get_device(void) {
+    return device;
+}
+
+SDL_GPUTexture *video_internal_get_scene_color(void) {
+    return scene_color;
+}
+
+SDL_GPUTexture *video_internal_get_scene_depth(void) {
+    return scene_depth;
+}
+
+SDL_GPUTextureFormat video_internal_get_scene_depth_format(void) {
+    return scene_depth_format;
+}
+
 int video_get_width(void) {
-    return FRAMEBUFFER_WIDTH;
+    return VIDEO_WIDTH;
 }
 
 int video_get_height(void) {
-    return FRAMEBUFFER_HEIGHT;
+    return VIDEO_HEIGHT;
 }
