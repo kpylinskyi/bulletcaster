@@ -8,6 +8,7 @@
 
 static bool quit = false;
 static bool pause = false;
+static bool show_metrics = true;
 static const bool *keyboard_keys;
 static float mouse_delta_x;
 static float mouse_delta_y;
@@ -35,6 +36,10 @@ void input_handle_event(SDL_Event *event) {
                     pause = !pause;
                 }
 
+                if (!event->key.repeat && event->key.scancode == SDL_SCANCODE_F3) {
+                    show_metrics = !show_metrics;
+                }
+
                 break;
 
             case SDL_EVENT_MOUSE_MOTION:
@@ -56,6 +61,10 @@ bool input_quit(void) {
 
 bool input_pause(void) {
     return pause;
+}
+
+bool input_show_metrics(void) {
+    return show_metrics;
 }
 
 bool input_move_forward(void) {

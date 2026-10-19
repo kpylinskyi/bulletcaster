@@ -56,12 +56,14 @@ add_executable(BulletCaster
         ${GAME_SRC}/audio/audio_catalog.c
         ${GAME_SRC}/audio/audio_effects_footstep.c
         ${GAME_SRC}/core/clock.c
+        ${GAME_SRC}/core/metrics.c
         ${GAME_SRC}/core/rand.c
         ${GAME_SRC}/input/input.c
         ${GAME_SRC}/player/player.c
         ${GAME_SRC}/player/player_movement.c
         ${GAME_SRC}/player/player_view.c
         ${GAME_SRC}/render/framebuffer.c
+        ${GAME_SRC}/render/metrics_overlay.c
         ${GAME_SRC}/render/raycast.c
         ${GAME_SRC}/render/texture.c
         ${GAME_SRC}/render/video.c
