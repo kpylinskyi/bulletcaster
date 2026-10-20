@@ -125,7 +125,13 @@ bool video_init(void) {
         goto fail;
     }
 
-    device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, gpu_debug_mode, NULL);
+#ifdef GAME_SHADER_FORMAT_MSL
+    const SDL_GPUShaderFormat shader_format = SDL_GPU_SHADERFORMAT_MSL;
+#else
+    const SDL_GPUShaderFormat shader_format = SDL_GPU_SHADERFORMAT_SPIRV;
+#endif
+
+    device = SDL_CreateGPUDevice(shader_format, gpu_debug_mode, NULL);
     if (!device) {
         SDL_LogError(
             SDL_LOG_CATEGORY_RENDER,
