@@ -1,3 +1,7 @@
+//
+// Created by Kyrylo Pylinskyi on 20/10/2026.
+//
+
 #ifndef BULLETCASTER_PASSES_H
 #define BULLETCASTER_PASSES_H
 

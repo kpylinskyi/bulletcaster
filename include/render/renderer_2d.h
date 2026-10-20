@@ -1,3 +1,7 @@
+//
+// Created by Kyrylo Pylinskyi on 20/10/2026.
+//
+
 #ifndef BULLETCASTER_RENDERER_2D_H
 #define BULLETCASTER_RENDERER_2D_H
 

@@ -1,3 +1,7 @@
+//
+// Created by Kyrylo Pylinskyi on 20/10/2026.
+//
+
 #include "render/gpu/gpu.h"
 
 #include <SDL3/SDL.h>
