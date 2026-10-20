@@ -6,6 +6,7 @@
 #include "render/gpu/scene_internal.h"
 #include "render/gpu/pipeline/sprite_stage.h"
 #include "render/gpu/pipeline/world_stage.h"
+#include "render/uniforms/camera_uniforms.h"
 #include "world/tile.h"
 #include "world/world.h"
 
@@ -20,15 +21,6 @@ static SDL_GPUTexture *color_texture = NULL;
 static SDL_GPUTexture *depth_texture = NULL;
 static SDL_GPUTextureFormat depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
 static SDL_GPUSampler *sampler = NULL;
-
-typedef struct {
-    float pos_dir[4];
-    float plane_screen[4];
-    float projection[4];
-    Sint32 surfaces[4];
-} CameraUniforms;
-
-_Static_assert(sizeof(CameraUniforms) == 64, "CameraUniforms must match camera.glsl std140 layout");
 
 static CameraUniforms get_camera_uniforms(const FrameView *view) {
     return (CameraUniforms) {
