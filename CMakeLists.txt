@@ -154,7 +154,6 @@ if(GAME_SHADER_FORMAT STREQUAL "MSL")
         set(SDLSHADERCROSS_INSTALL OFF CACHE BOOL "" FORCE)
         set(SDLSHADERCROSS_TESTS OFF CACHE BOOL "" FORCE)
 
-        # DXC off, skip retarded DirectXShaderCompiler
         FetchContent_Declare(
                 SDL3_shadercross
                 GIT_REPOSITORY https://github.com/libsdl-org/SDL_shadercross.git
