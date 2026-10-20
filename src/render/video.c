@@ -143,10 +143,15 @@ bool video_init(void) {
     }
 
     const SDL_PropertiesID device_props = SDL_GetGPUDeviceProperties(device);
-    SDL_Log("GPU: %s (%s, %s)",
-        SDL_GetStringProperty(device_props, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown"),
-        SDL_GetGPUDeviceDriver(device),
-        SDL_GetStringProperty(device_props, SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING, "unknown driver"));
+    const char *gpu_name = SDL_GetStringProperty(device_props, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown");
+    const char *gpu_driver = SDL_GetGPUDeviceDriver(device);
+    const char *driver_info = SDL_GetStringProperty(device_props,SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING,NULL);
+
+    if (driver_info && driver_info[0] != '\0') {
+        SDL_Log("GPU: %s (%s, %s)", gpu_name, gpu_driver, driver_info);
+    } else {
+        SDL_Log("GPU: %s (%s)", gpu_name, gpu_driver);
+    }
 
     // the 2D renderer shares our device, so it can composite the scene texture
     renderer = SDL_CreateGPURenderer(device, window);
