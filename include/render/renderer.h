@@ -7,7 +7,7 @@
 
 #include <stdbool.h>
 
-// requires video_init and texture_init
+// requires video_init
 bool renderer_init(void);
 void renderer_teardown(void);
 

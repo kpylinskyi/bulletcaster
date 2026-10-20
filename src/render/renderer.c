@@ -4,12 +4,14 @@
 
 #include <SDL3/SDL.h>
 
-#include "render/renderer.h"
-#include "render/frame_view.h"
-#include "render/gpu/scene.h"
-#include "render/gpu/scene_internal.h"
 #include "render/video.h"
 #include "render/video_internal.h"
+#include "render/renderer.h"
+#include "render/frame_view.h"
+#include "render/gpu/pipeline/pipeline.h"
+#include "render/gpu/scene.h"
+#include "render/gpu/scene_internal.h"
+#include "render/gpu/texture.h"
 
 bool renderer_init(void) {
     SDL_GPUDevice *device = video_internal_get_device();
@@ -19,6 +21,16 @@ bool renderer_init(void) {
     }
 
     if (!scene_init(device, video_get_width(), video_get_height())) {
+        renderer_teardown();
+        return false;
+    }
+
+    if (!texture_init()) {
+        renderer_teardown();
+        return false;
+    }
+
+    if (!pipeline_init(device)) {
         renderer_teardown();
         return false;
     }
@@ -41,6 +53,8 @@ void renderer_teardown(void) {
         SDL_WaitForGPUIdle(device);
     }
 
+    pipeline_teardown();
+    texture_teardown();
     scene_teardown();
 }
 
