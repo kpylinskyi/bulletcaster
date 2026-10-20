@@ -2,12 +2,8 @@
 
 #include <SDL3/SDL.h>
 
-#include <math.h>
-
 #include "render/renderer_2d.h"
-#include "render/video.h"
 #include "render/video_internal.h"
-
 
 void frame_present(const FrameView *view) {
     if (!view) {
@@ -22,9 +18,6 @@ void frame_present(const FrameView *view) {
         return;
     }
 
-    const double center_x = (double) video_get_width() / 2.0;
-    const double center_y = (double) video_get_height() / 2.0;
-
     SDL_SetRenderDrawColor(renderer, 111, 111, 111, 255);
     SDL_RenderClear(renderer);
 
@@ -32,6 +25,7 @@ void frame_present(const FrameView *view) {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderFillRect(renderer, NULL);
 
+    SDL_RenderTexture(renderer, scene_texture, NULL, NULL);
     renderer_2d_draw(renderer);
     SDL_RenderPresent(renderer);
 }
