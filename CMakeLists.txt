@@ -159,7 +159,11 @@ if(GAME_SHADER_FORMAT STREQUAL "MSL")
                 SDL3_shadercross
                 GIT_REPOSITORY https://github.com/libsdl-org/SDL_shadercross.git
                 GIT_TAG 1ff05bec573988a98ef9e0260b4da44f512b8367
-                GIT_SUBMODULES external/SPIRV-Cross external/SPIRV-Headers external/SPIRV-Tools
+                GIT_SUBMODULES
+                    external/SPIRV-Cross
+                    external/SPIRV-Headers
+                    external/SPIRV-Tools
+                    external/DirectXShaderCompiler
         )
         FetchContent_MakeAvailable(SDL3_shadercross)
 
