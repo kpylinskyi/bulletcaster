@@ -21,6 +21,8 @@ static SDL_GPUTexture *color_texture = NULL;
 static SDL_GPUTexture *depth_texture = NULL;
 static SDL_GPUTextureFormat depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
 
+static bool render_failed = false;
+
 static CameraUniforms get_camera_uniforms(const FrameView *view) {
     return (CameraUniforms) {
         .pos_dir = {
@@ -44,6 +46,18 @@ static CameraUniforms get_camera_uniforms(const FrameView *view) {
             MAP_H
         }
     };
+}
+
+static void log_render_failure(const char *message, const char *details) {
+    if (render_failed) return;
+
+    if (details) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "%s: %s", message, details);
+    } else {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "%s", message);
+    }
+
+    render_failed = true;
 }
 
 bool scene_init(SDL_GPUDevice *gpu_device, const int width, const int height) {
@@ -112,13 +126,13 @@ void scene_teardown(void) {
 
 bool scene_render(const FrameView *view) {
     if (!device || !color_texture || !depth_texture || !view) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot render scene without initialized targets and a frame view");
+        log_render_failure("Cannot render scene without initialized targets and a frame view", NULL);
         return false;
     }
 
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(device);
     if (!cmd) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to acquire scene command buffer: %s", SDL_GetError());
+        log_render_failure("Failed to acquire scene command buffer", SDL_GetError());
         return false;
     }
 
@@ -128,6 +142,7 @@ bool scene_render(const FrameView *view) {
 
     Uint32 sprite_count = 0;
     if (!sprite_pass_upload(device, cmd, &sprite_count)) {
+        log_render_failure("Failed to upload sprite instances", SDL_GetError());
         SDL_CancelGPUCommandBuffer(cmd);
         return false;
     }
@@ -148,7 +163,7 @@ bool scene_render(const FrameView *view) {
             .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE
         });
     if (!pass) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to begin scene render pass: %s", SDL_GetError());
+        log_render_failure("Failed to begin scene render pass", SDL_GetError());
         SDL_CancelGPUCommandBuffer(cmd);
         return false;
     }
@@ -158,9 +173,11 @@ bool scene_render(const FrameView *view) {
     SDL_EndGPURenderPass(pass);
 
     if (!SDL_SubmitGPUCommandBuffer(cmd)) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to submit scene command buffer: %s", SDL_GetError());
+        log_render_failure("Failed to submit scene command buffer", SDL_GetError());
         return false;
     }
+
+    render_failed = false;
     return true;
 }
 

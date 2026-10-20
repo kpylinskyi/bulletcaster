@@ -63,15 +63,13 @@ int main(const int argc, char* argv[]) {
             const bool frame_ready = renderer_3d_render(&view);
             metrics_section_end(METRICS_SECTION_SUBMIT);
 
-            if (frame_ready) {
-                if (input_show_metrics()) {
-                    metrics_overlay_draw();
-                }
-
-                metrics_section_begin(METRICS_SECTION_PRESENT);
-                frame_present(&view);
-                metrics_section_end(METRICS_SECTION_PRESENT);
+            if (frame_ready && input_show_metrics()) {
+                metrics_overlay_draw();
             }
+
+            metrics_section_begin(METRICS_SECTION_PRESENT);
+            frame_present(&view);
+            metrics_section_end(METRICS_SECTION_PRESENT);
         }
     }
 
