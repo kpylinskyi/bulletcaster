@@ -1,8 +1,8 @@
-#include "render/shader.h"
+#include "render/gpu/shader_internal.h"
 
 #include <SDL3/SDL.h>
 
-SDL_GPUShader *shader_load(SDL_GPUDevice *device, const char * const name, const ShaderResources resources) {
+SDL_GPUShader *shader_internal_load(SDL_GPUDevice *device, const char * const name, const ShaderResources resources) {
     SDL_GPUShaderStage stage;
     if (SDL_strstr(name, ".vert")) {
         stage = SDL_GPU_SHADERSTAGE_VERTEX;

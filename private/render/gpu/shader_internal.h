@@ -10,6 +10,6 @@ typedef struct {
 } ShaderResources;
 
 // loads shaders/<name>.spv; the stage is taken from the .vert / .frag extension
-SDL_GPUShader *shader_load(SDL_GPUDevice *device, const char *name, ShaderResources resources);
+SDL_GPUShader *shader_internal_load(SDL_GPUDevice *device, const char *name, ShaderResources resources);
 
 #endif //BULLETCASTER_SHADER_H
