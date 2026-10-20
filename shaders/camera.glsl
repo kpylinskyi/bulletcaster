@@ -1,5 +1,5 @@
 // Camera uniforms shared by the world and sprite passes.
-// Must match CameraUniforms in src/render/raycast.c (std140).
+// Must match CameraUniforms in src/render/renderer.c (std140).
 // Define CAMERA_SET before including: 1 for vertex shaders, 3 for fragment shaders.
 
 layout(std140, set = CAMERA_SET, binding = 0) uniform Camera {
