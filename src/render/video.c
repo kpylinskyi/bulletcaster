@@ -7,16 +7,9 @@
 
 #include <SDL3/SDL.h>
 
-#include <math.h>
-
 enum {
     VIDEO_WIDTH = 1920,
     VIDEO_HEIGHT = 1280
-};
-
-enum {
-    DEBUG_TEXT_MAX_LINES = 16,
-    DEBUG_TEXT_MAX_CHARS = 64
 };
 
 #ifdef NDEBUG
@@ -31,15 +24,6 @@ static SDL_Renderer *renderer = NULL;
 
 // Renderer-side view of the scene-owned GPU texture.
 static SDL_Texture *scene_texture = NULL;
-
-static double view_roll = 0.0;
-static double view_shear = 0.0;
-
-static const float debug_text_scale = 3.0f;
-static const float debug_text_padding = 4.0f;
-
-static char debug_text_lines[DEBUG_TEXT_MAX_LINES][DEBUG_TEXT_MAX_CHARS];
-static int debug_text_line_count = 0;
 
 bool video_init(void) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
@@ -175,100 +159,6 @@ bool video_set_scene_texture(SDL_GPUTexture *texture) {
     return true;
 }
 
-void video_set_view_transform(const double roll_angle, const double shear_amount) {
-    view_roll = isfinite(roll_angle) ? roll_angle : 0.0;
-    view_shear = isfinite(shear_amount) ? shear_amount : 0.0;
-}
-
-void video_debug_text(const char *fmt, ...) {
-    if (debug_text_line_count >= DEBUG_TEXT_MAX_LINES) return;
-
-    va_list args;
-    va_start(args, fmt);
-    SDL_vsnprintf(debug_text_lines[debug_text_line_count], DEBUG_TEXT_MAX_CHARS, fmt, args);
-    va_end(args);
-
-    debug_text_line_count++;
-}
-
-static void video_render_debug_text(void) {
-    if (debug_text_line_count == 0) return;
-
-    const float line_height = (float) SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE + 2.0f;
-
-    size_t longest = 0;
-    for (int i = 0; i < debug_text_line_count; ++i) {
-        const size_t len = SDL_strlen(debug_text_lines[i]);
-        if (len > longest) longest = len;
-    }
-
-    SDL_SetRenderScale(renderer, debug_text_scale, debug_text_scale);
-
-    const SDL_FRect background = {
-        0.0f,
-        0.0f,
-        (float) longest * (float) SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE + debug_text_padding * 2.0f,
-        (float) debug_text_line_count * line_height + debug_text_padding * 2.0f
-    };
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 160);
-    SDL_RenderFillRect(renderer, &background);
-
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    for (int i = 0; i < debug_text_line_count; ++i) {
-        SDL_RenderDebugText(
-            renderer,
-            debug_text_padding,
-            debug_text_padding + (float) i * line_height,
-            debug_text_lines[i]
-        );
-    }
-
-    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
-    debug_text_line_count = 0;
-}
-
-// where a scene pixel lands on screen: un-roll around the center, then shear rows sideways
-static SDL_FPoint view_transform_point(const double x, const double y) {
-    const double center_x = (double) VIDEO_WIDTH / 2.0;
-    const double center_y = (double) VIDEO_HEIGHT / 2.0;
-    const double cosine = cos(view_roll);
-    const double sine = sin(view_roll);
-
-    const double offset_x = x - center_x;
-    const double offset_y = y - center_y;
-    const double rolled_x = center_x + cosine * offset_x - sine * offset_y;
-    const double rolled_y = center_y + sine * offset_x + cosine * offset_y;
-
-    return (SDL_FPoint) {
-        (float) (rolled_x + view_shear * (rolled_y - center_y)),
-        (float) rolled_y
-    };
-}
-
-void video_present(void) {
-    if (!renderer || !scene_texture) return;
-
-    // letterbox bars
-    SDL_SetRenderDrawColor(renderer, 111, 111, 111, 255);
-    SDL_RenderClear(renderer);
-
-    // black where roll/shear pulls the scene away from the edges
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-    SDL_RenderFillRect(renderer, NULL);
-
-    // roll and shear are both affine, so the whole effect is one textured parallelogram
-    const SDL_FPoint origin = view_transform_point(0.0, 0.0);
-    const SDL_FPoint right = view_transform_point(VIDEO_WIDTH, 0.0);
-    const SDL_FPoint down = view_transform_point(0.0, VIDEO_HEIGHT);
-    SDL_RenderTextureAffine(renderer, scene_texture, NULL, &origin, &right, &down);
-
-    video_render_debug_text();
-
-    SDL_RenderPresent(renderer);
-}
-
 void video_teardown(void) {
     video_set_mouse_relative_mode(false);
 
@@ -297,6 +187,14 @@ void video_teardown(void) {
 
 SDL_GPUDevice *video_internal_get_device(void) {
     return device;
+}
+
+SDL_Renderer *video_internal_get_renderer(void) {
+    return renderer;
+}
+
+SDL_Texture *video_internal_get_scene_texture(void) {
+    return scene_texture;
 }
 
 int video_get_width(void) {

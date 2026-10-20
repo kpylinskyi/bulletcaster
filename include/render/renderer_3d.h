@@ -1,0 +1,18 @@
+//
+// Created by Kyrylo Pylinskyi on 28/08/2026.
+//
+
+#ifndef BULLETCASTER_RENDERER_3D_H
+#define BULLETCASTER_RENDERER_3D_H
+
+#include <stdbool.h>
+
+#include "render/frame_view.h"
+
+// requires video_init
+bool renderer_3d_init(void);
+void renderer_3d_teardown(void);
+
+bool renderer_3d_render(FrameView *view);
+
+#endif //BULLETCASTER_RENDERER_3D_H

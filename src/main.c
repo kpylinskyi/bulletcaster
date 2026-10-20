@@ -9,7 +9,9 @@
 #include "player/player.h"
 #include "core/rand.h"
 #include "render/overlay/metrics_overlay.h"
-#include "render/renderer.h"
+#include "render/frame.h"
+#include "render/renderer_2d.h"
+#include "render/renderer_3d.h"
 #include "render/video.h"
 #include "audio/audio.h"
 
@@ -27,7 +29,8 @@ int main(const int argc, char* argv[]) {
 
     if (!audio_init()) goto cleanup;
     if (!video_init()) goto cleanup;
-    if (!renderer_init()) goto cleanup;
+    if (!renderer_3d_init()) goto cleanup;
+    if (!renderer_2d_init()) goto cleanup;
     if (!input_init()) goto cleanup;
     if (!player_init()) goto cleanup;
 
@@ -55,23 +58,27 @@ int main(const int argc, char* argv[]) {
             metrics_section_end(METRICS_SECTION_UPDATE);
 
             metrics_section_begin(METRICS_SECTION_SUBMIT);
-            renderer_render();
+            FrameView view;
+            const bool frame_ready = renderer_3d_render(&view);
             metrics_section_end(METRICS_SECTION_SUBMIT);
 
-            if (input_show_metrics()) {
-                metrics_overlay_draw();
-            }
+            if (frame_ready) {
+                if (input_show_metrics()) {
+                    metrics_overlay_draw();
+                }
 
-            metrics_section_begin(METRICS_SECTION_PRESENT);
-            renderer_present();
-            metrics_section_end(METRICS_SECTION_PRESENT);
+                metrics_section_begin(METRICS_SECTION_PRESENT);
+                frame_present(&view);
+                metrics_section_end(METRICS_SECTION_PRESENT);
+            }
         }
     }
 
     exit_code = EXIT_SUCCESS;
 
 cleanup:
-    renderer_teardown();
+    renderer_2d_teardown();
+    renderer_3d_teardown();
     video_teardown();
     audio_teardown();
     SDL_Quit();
