@@ -21,10 +21,6 @@ void frame_present(const FrameView *view) {
     SDL_SetRenderDrawColor(renderer, 111, 111, 111, 255);
     SDL_RenderClear(renderer);
 
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-    SDL_RenderFillRect(renderer, NULL);
-
     SDL_RenderTexture(renderer, scene_texture, NULL, NULL);
     renderer_2d_draw(renderer);
     SDL_RenderPresent(renderer);
