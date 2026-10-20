@@ -90,9 +90,20 @@ else()
     target_compile_options(BulletCaster PRIVATE /W4)
 endif()
 
-# shaders: GLSL -> SPIR-V, written next to the executable as shaders/*.spv
-# prefers a glslc / glslangValidator already on the system (Vulkan SDK, distro package),
-# otherwise builds glslang from source
+# Write shaders into SPIR-V for Linux/Windows (Vulkan) or MSL for Apple Silicon (Metal)
+if(APPLE)
+    set(GAME_SHADER_FORMAT_DEFAULT MSL)
+else()
+    set(GAME_SHADER_FORMAT_DEFAULT SPIRV)
+endif()
+set(GAME_SHADER_FORMAT ${GAME_SHADER_FORMAT_DEFAULT} CACHE STRING "Shader format to ship: SPIRV (Vulkan) or MSL (Metal)")
+set_property(CACHE GAME_SHADER_FORMAT PROPERTY STRINGS SPIRV MSL)
+
+if(NOT GAME_SHADER_FORMAT MATCHES "^(SPIRV|MSL)$")
+    message(FATAL_ERROR "GAME_SHADER_FORMAT must be SPIRV or MSL, got '${GAME_SHADER_FORMAT}'")
+endif()
+message(STATUS "Shader format: ${GAME_SHADER_FORMAT}")
+
 find_program(GLSLC_EXECUTABLE glslc)
 find_program(GLSLANG_EXECUTABLE NAMES glslangValidator glslang)
 
@@ -125,6 +136,40 @@ else()
     set(SHADER_COMPILER_DEPENDS glslang-standalone)
 endif()
 
+# SDL_shadercross remaps SPIR-V descriptor sets to the buffer / texture slots SDL's Metal backend expects
+if(GAME_SHADER_FORMAT STREQUAL "MSL")
+    find_program(SHADERCROSS_EXECUTABLE shadercross)
+
+    if(SHADERCROSS_EXECUTABLE)
+        set(SHADERCROSS ${SHADERCROSS_EXECUTABLE})
+    else()
+        message(STATUS "No shadercross found, building SDL_shadercross")
+
+        set(SDLSHADERCROSS_VENDORED ON CACHE BOOL "" FORCE)
+        set(SDLSHADERCROSS_DXC OFF CACHE BOOL "" FORCE)
+        set(SDLSHADERCROSS_CLI ON CACHE BOOL "" FORCE)
+        set(SDLSHADERCROSS_SHARED OFF CACHE BOOL "" FORCE)
+        set(SDLSHADERCROSS_STATIC ON CACHE BOOL "" FORCE)
+        set(SDLSHADERCROSS_SPIRVCROSS_SHARED OFF CACHE BOOL "" FORCE)
+        set(SDLSHADERCROSS_INSTALL OFF CACHE BOOL "" FORCE)
+        set(SDLSHADERCROSS_TESTS OFF CACHE BOOL "" FORCE)
+
+        # DXC off, skip retarded DirectXShaderCompiler
+        FetchContent_Declare(
+                SDL3_shadercross
+                GIT_REPOSITORY https://github.com/libsdl-org/SDL_shadercross.git
+                GIT_TAG 1ff05bec573988a98ef9e0260b4da44f512b8367
+                GIT_SUBMODULES external/SPIRV-Cross external/SPIRV-Headers external/SPIRV-Tools
+        )
+        FetchContent_MakeAvailable(SDL3_shadercross)
+
+        set(SHADERCROSS $<TARGET_FILE:shadercross>)
+        set(SHADERCROSS_DEPENDS shadercross)
+    endif()
+
+    set(SHADER_SPIRV_DIR ${CMAKE_CURRENT_BINARY_DIR}/shaders-spirv)
+endif()
+
 get_property(GAME_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(GAME_MULTI_CONFIG)
     set(SHADER_OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/shaders)
@@ -142,19 +187,55 @@ set(GAME_SHADER_INCLUDES ${PROJECT_SOURCE_DIR}/shaders/camera.glsl)
 
 foreach(shader ${GAME_SHADERS})
     set(shader_source ${PROJECT_SOURCE_DIR}/shaders/${shader})
-    set(shader_binary ${SHADER_OUTPUT_DIR}/${shader}.spv)
 
-    add_custom_command(
-            OUTPUT ${shader_binary}
-            COMMAND ${CMAKE_COMMAND} -E make_directory ${SHADER_OUTPUT_DIR}
-            COMMAND ${SHADER_COMPILER} ${SHADER_COMPILER_ARGS} -o ${shader_binary} ${shader_source}
-            DEPENDS ${shader_source} ${GAME_SHADER_INCLUDES} ${SHADER_COMPILER_DEPENDS}
-            COMMENT "Compiling shader ${shader}"
-            VERBATIM
-    )
+    if(GAME_SHADER_FORMAT STREQUAL "MSL")
+        # dont keep garbage spirv files for metal builld
+        set(shader_spirv ${SHADER_SPIRV_DIR}/${shader}.spv)
+        set(shader_binary ${SHADER_OUTPUT_DIR}/${shader}.msl)
+
+        if(shader MATCHES "\\.vert$")
+            set(shader_stage vertex)
+        else()
+            set(shader_stage fragment)
+        endif()
+
+        add_custom_command(
+                OUTPUT ${shader_spirv}
+                COMMAND ${CMAKE_COMMAND} -E make_directory ${SHADER_SPIRV_DIR}
+                COMMAND ${SHADER_COMPILER} ${SHADER_COMPILER_ARGS} -o ${shader_spirv} ${shader_source}
+                DEPENDS ${shader_source} ${GAME_SHADER_INCLUDES} ${SHADER_COMPILER_DEPENDS}
+                COMMENT "Compiling shader ${shader}"
+                VERBATIM
+        )
+        add_custom_command(
+                OUTPUT ${shader_binary}
+                COMMAND ${CMAKE_COMMAND} -E make_directory ${SHADER_OUTPUT_DIR}
+                COMMAND ${CMAKE_COMMAND} -E rm -f ${SHADER_OUTPUT_DIR}/${shader}.spv
+                COMMAND ${SHADERCROSS} ${shader_spirv} -s SPIRV -d MSL -t ${shader_stage} -e main -o ${shader_binary}
+                DEPENDS ${shader_spirv} ${SHADERCROSS_DEPENDS}
+                COMMENT "Translating shader ${shader} to MSL"
+                VERBATIM
+        )
+    else()
+        set(shader_binary ${SHADER_OUTPUT_DIR}/${shader}.spv)
+
+        add_custom_command(
+                OUTPUT ${shader_binary}
+                COMMAND ${CMAKE_COMMAND} -E make_directory ${SHADER_OUTPUT_DIR}
+                COMMAND ${CMAKE_COMMAND} -E rm -f ${SHADER_OUTPUT_DIR}/${shader}.msl
+                COMMAND ${SHADER_COMPILER} ${SHADER_COMPILER_ARGS} -o ${shader_binary} ${shader_source}
+                DEPENDS ${shader_source} ${GAME_SHADER_INCLUDES} ${SHADER_COMPILER_DEPENDS}
+                COMMENT "Compiling shader ${shader}"
+                VERBATIM
+        )
+    endif()
 
     list(APPEND GAME_SHADER_BINARIES ${shader_binary})
 endforeach()
+
+if(GAME_SHADER_FORMAT STREQUAL "MSL")
+    target_compile_definitions(BulletCaster PRIVATE GAME_SHADER_FORMAT_MSL)
+endif()
 
 add_custom_target(BulletCasterShaders DEPENDS ${GAME_SHADER_BINARIES})
 add_dependencies(BulletCaster BulletCasterShaders)
