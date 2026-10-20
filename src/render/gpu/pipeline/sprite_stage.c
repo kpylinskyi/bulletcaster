@@ -8,6 +8,7 @@
 #include "render/gpu/texture_internal.h"
 #include "render/gpu/gpu.h"
 #include "world/sprite.h"
+#include "world/tile.h"
 #include "world/world.h"
 
 typedef struct {
