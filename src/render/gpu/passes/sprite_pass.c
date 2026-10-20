@@ -116,7 +116,8 @@ bool sprite_pass_upload(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd, Uint32
     gpu_unmap_transfer_buffer(device, instance_transfer);
     if (count == 0) return true;
 
-    if (!gpu_upload_buffer(cmd, instance_transfer, instance_buffer, count * (Uint32) sizeof(SpriteInstance))) {
+    if (!gpu_upload_buffer(cmd, instance_transfer, instance_buffer, 0, 0,
+        count * (Uint32) sizeof(SpriteInstance), true)) {
         return false;
     }
     *instance_count = count;

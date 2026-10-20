@@ -13,6 +13,25 @@ void gpu_unmap_transfer_buffer(SDL_GPUDevice *device, SDL_GPUTransferBuffer *tra
 SDL_GPUCopyPass *gpu_begin_copy_pass(SDL_GPUCommandBuffer *cmd);
 void gpu_end_copy_pass(SDL_GPUCopyPass *copy);
 
-bool gpu_upload_buffer(SDL_GPUCommandBuffer *cmd, SDL_GPUTransferBuffer *transfer, SDL_GPUBuffer *buffer, Uint32 size);
+bool gpu_upload_buffer(
+    SDL_GPUCommandBuffer *cmd,
+    SDL_GPUTransferBuffer *transfer,
+    SDL_GPUBuffer *buffer,
+    Uint32 transfer_offset,
+    Uint32 buffer_offset,
+    Uint32 size,
+    bool cycle
+);
+
+bool gpu_upload_texture_layers(
+    SDL_GPUDevice *device,
+    SDL_GPUTransferBuffer *transfer,
+    SDL_GPUTexture *texture,
+    Uint32 layer_size,
+    Uint32 layer_count,
+    Uint32 layer_width,
+    Uint32 layer_height,
+    bool cycle
+);
 
 #endif //BULLETCASTER_GPU_H

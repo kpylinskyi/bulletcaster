@@ -148,42 +148,13 @@ static SDL_GPUTexture *create_texture_array(SDL_GPUDevice *device, const Texture
     }
 
     if (ok) {
-        SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(device);
-        if (!cmd) {
-            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to acquire command buffer: %s", SDL_GetError());
-            SDL_ReleaseGPUTransferBuffer(device, transfer);
-            SDL_ReleaseGPUTexture(device, texture);
-            return NULL;
-        }
-
-        SDL_GPUCopyPass *copy = gpu_begin_copy_pass(cmd);
-        if (!copy) {
-            SDL_CancelGPUCommandBuffer(cmd);
-            SDL_ReleaseGPUTransferBuffer(device, transfer);
-            SDL_ReleaseGPUTexture(device, texture);
-            return NULL;
-        }
-
-        for (int id = 0; id < desc->layer_count; ++id) {
-            SDL_UploadToGPUTexture(copy,
-                &(SDL_GPUTextureTransferInfo) {
-                    .transfer_buffer = transfer,
-                    .offset = (Uint32) id * layer_size
-                },
-                &(SDL_GPUTextureRegion) {
-                    .texture = texture,
-                    .layer = (Uint32) id,
-                    .w = (Uint32) desc->layer_width,
-                    .h = (Uint32) desc->layer_height,
-                    .d = 1
-                },
-                false);
-        }
-
-        gpu_end_copy_pass(copy);
-        ok = SDL_SubmitGPUCommandBuffer(cmd);
+        ok = gpu_upload_texture_layers(
+            device, transfer, texture, layer_size, (Uint32) desc->layer_count,
+            (Uint32) desc->layer_width, (Uint32) desc->layer_height, false);
         if (!ok) {
-            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to submit texture array upload: %s", SDL_GetError());
+            SDL_ReleaseGPUTransferBuffer(device, transfer);
+            SDL_ReleaseGPUTexture(device, texture);
+            return NULL;
         }
     }
 

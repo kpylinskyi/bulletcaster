@@ -50,34 +50,14 @@ static bool upload_world_map(SDL_GPUDevice *device) {
 
     gpu_unmap_transfer_buffer(device, transfer);
 
-    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(device);
-    if (!cmd) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to acquire command buffer for map upload: %s", SDL_GetError());
+    if (!gpu_upload_texture_layers(
+        device, transfer, map_texture, MAP_W * MAP_H, 1, MAP_W, MAP_H, false)) {
         SDL_ReleaseGPUTransferBuffer(device, transfer);
         return false;
-    }
-
-    SDL_GPUCopyPass *copy = gpu_begin_copy_pass(cmd);
-    if (!copy) {
-        SDL_CancelGPUCommandBuffer(cmd);
-        SDL_ReleaseGPUTransferBuffer(device, transfer);
-        return false;
-    }
-
-    SDL_UploadToGPUTexture(copy,
-        &(SDL_GPUTextureTransferInfo) { .transfer_buffer = transfer },
-        &(SDL_GPUTextureRegion) { .texture = map_texture, .w = MAP_W, .h = MAP_H, .d = 1 },
-        false);
-
-    gpu_end_copy_pass(copy);
-
-    const bool submitted = SDL_SubmitGPUCommandBuffer(cmd);
-    if (!submitted) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to submit map upload: %s", SDL_GetError());
     }
 
     SDL_ReleaseGPUTransferBuffer(device, transfer);
-    return submitted;
+    return true;
 }
 
 bool world_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
