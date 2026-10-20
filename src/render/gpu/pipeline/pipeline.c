@@ -1,3 +1,8 @@
+//
+// Created by Kyrylo Pylinskyi on 28/08/2026.
+//
+
+#include "render/gpu/pipeline/pipeline.h"
 #include "render/gpu/pipeline/pipeline_internal.h"
 
 #include <SDL3/SDL.h>

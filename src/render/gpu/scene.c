@@ -1,3 +1,7 @@
+//
+// Created by Kyrylo Pylinskyi on 28/08/2026.
+//
+
 #include "render/gpu/scene.h"
 #include "render/gpu/scene_internal.h"
 #include "render/gpu/pipeline/sprite_stage.h"
