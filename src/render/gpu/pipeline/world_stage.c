@@ -5,6 +5,7 @@
 #include "render/gpu/scene_internal.h"
 #include "render/gpu/pipeline/pipeline_internal.h"
 #include "render/gpu/texture_internal.h"
+#include "render/gpu/gpu.h"
 #include "world/world.h"
 
 static SDL_GPUGraphicsPipeline *pipeline = NULL;
@@ -20,6 +21,7 @@ static bool upload_world_map(SDL_GPUDevice *device) {
         .layer_count_or_depth = 1,
         .num_levels = 1
     });
+
     if (!map_texture) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create map texture: %s", SDL_GetError());
         return false;
@@ -34,9 +36,8 @@ static bool upload_world_map(SDL_GPUDevice *device) {
         return false;
     }
 
-    Uint8 *cells = SDL_MapGPUTransferBuffer(device, transfer, false);
+    Uint8 *cells = gpu_map_transfer_buffer(device, transfer, false);
     if (!cells) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to map map transfer buffer: %s", SDL_GetError());
         SDL_ReleaseGPUTransferBuffer(device, transfer);
         return false;
     }
@@ -46,7 +47,8 @@ static bool upload_world_map(SDL_GPUDevice *device) {
             cells[y * MAP_W + x] = (Uint8) world_get_map(x, y);
         }
     }
-    SDL_UnmapGPUTransferBuffer(device, transfer);
+
+    gpu_unmap_transfer_buffer(device, transfer);
 
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(device);
     if (!cmd) {
@@ -55,23 +57,25 @@ static bool upload_world_map(SDL_GPUDevice *device) {
         return false;
     }
 
-    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+    SDL_GPUCopyPass *copy = gpu_begin_copy_pass(cmd);
     if (!copy) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to begin map upload pass: %s", SDL_GetError());
         SDL_CancelGPUCommandBuffer(cmd);
         SDL_ReleaseGPUTransferBuffer(device, transfer);
         return false;
     }
+
     SDL_UploadToGPUTexture(copy,
         &(SDL_GPUTextureTransferInfo) { .transfer_buffer = transfer },
         &(SDL_GPUTextureRegion) { .texture = map_texture, .w = MAP_W, .h = MAP_H, .d = 1 },
         false);
-    SDL_EndGPUCopyPass(copy);
+
+    gpu_end_copy_pass(copy);
 
     const bool submitted = SDL_SubmitGPUCommandBuffer(cmd);
     if (!submitted) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to submit map upload: %s", SDL_GetError());
     }
+
     SDL_ReleaseGPUTransferBuffer(device, transfer);
     return submitted;
 }
@@ -83,10 +87,12 @@ bool world_stage_init(SDL_GPUDevice *device) {
         "world.vert", (ShaderResources) {0},
         "world.frag", (ShaderResources) { .samplers = 2, .uniform_buffers = 1 },
         SDL_GPU_COMPAREOP_ALWAYS);
+
     if (!pipeline || !upload_world_map(device)) {
         world_stage_teardown(device);
         return false;
     }
+
     return true;
 }
 
@@ -95,6 +101,7 @@ void world_stage_teardown(SDL_GPUDevice *device) {
         if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
         if (map_texture) SDL_ReleaseGPUTexture(device, map_texture);
     }
+
     pipeline = NULL;
     map_texture = NULL;
 }

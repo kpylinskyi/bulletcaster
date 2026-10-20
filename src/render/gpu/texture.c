@@ -2,8 +2,9 @@
 // Created by Kyrylo Pylinskyi on 24/09/2026.
 //
 
-#include "render/texture.h"
-#include "render/texture_internal.h"
+#include "render/gpu/texture.h"
+#include "render/gpu/gpu.h"
+#include "render/gpu/texture_internal.h"
 #include "render/video_internal.h"
 
 #include <string.h>
@@ -114,7 +115,7 @@ static SDL_GPUTexture *create_texture_array(SDL_GPUDevice *device, const Texture
         return NULL;
     }
 
-    Uint8 *staging = SDL_MapGPUTransferBuffer(device, transfer, false);
+    Uint8 *staging = gpu_map_transfer_buffer(device, transfer, false);
     bool ok = staging != NULL;
 
     for (int id = 0; ok && id < desc->layer_count; ++id) {
@@ -143,7 +144,7 @@ static SDL_GPUTexture *create_texture_array(SDL_GPUDevice *device, const Texture
     }
 
     if (staging) {
-        SDL_UnmapGPUTransferBuffer(device, transfer);
+        gpu_unmap_transfer_buffer(device, transfer);
     }
 
     if (ok) {
@@ -155,7 +156,13 @@ static SDL_GPUTexture *create_texture_array(SDL_GPUDevice *device, const Texture
             return NULL;
         }
 
-        SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+        SDL_GPUCopyPass *copy = gpu_begin_copy_pass(cmd);
+        if (!copy) {
+            SDL_CancelGPUCommandBuffer(cmd);
+            SDL_ReleaseGPUTransferBuffer(device, transfer);
+            SDL_ReleaseGPUTexture(device, texture);
+            return NULL;
+        }
 
         for (int id = 0; id < desc->layer_count; ++id) {
             SDL_UploadToGPUTexture(copy,
@@ -173,8 +180,11 @@ static SDL_GPUTexture *create_texture_array(SDL_GPUDevice *device, const Texture
                 false);
         }
 
-        SDL_EndGPUCopyPass(copy);
+        gpu_end_copy_pass(copy);
         ok = SDL_SubmitGPUCommandBuffer(cmd);
+        if (!ok) {
+            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to submit texture array upload: %s", SDL_GetError());
+        }
     }
 
     SDL_ReleaseGPUTransferBuffer(device, transfer);

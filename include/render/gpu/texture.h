@@ -8,7 +8,6 @@
 #include <stdbool.h>
 
 #include "world/sprite.h"
-#include "world/tile.h"
 
 // sprites are packed into layers of this size, smaller ones use the top-left corner
 #define SPRITE_TEXTURE_MAX_WIDTH  64

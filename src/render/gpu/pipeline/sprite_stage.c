@@ -6,6 +6,7 @@
 #include "render/gpu/pipeline/pipeline_internal.h"
 #include "render/gpu/texture.h"
 #include "render/gpu/texture_internal.h"
+#include "render/gpu/gpu.h"
 #include "world/sprite.h"
 #include "world/world.h"
 
@@ -69,9 +70,8 @@ bool sprite_stage_upload(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd, Uint3
     *instance_count = 0;
     if (instance_capacity <= 0) return true;
 
-    SpriteInstance *instances = SDL_MapGPUTransferBuffer(device, instance_transfer, true);
+    SpriteInstance *instances = gpu_map_transfer_buffer(device, instance_transfer, true);
     if (!instances) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to map sprite transfer buffer: %s", SDL_GetError());
         return false;
     }
 
@@ -98,22 +98,12 @@ bool sprite_stage_upload(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd, Uint3
         };
     }
 
-    SDL_UnmapGPUTransferBuffer(device, instance_transfer);
+    gpu_unmap_transfer_buffer(device, instance_transfer);
     if (count == 0) return true;
 
-    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
-    if (!copy) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to begin sprite upload pass: %s", SDL_GetError());
+    if (!gpu_upload_buffer(cmd, instance_transfer, instance_buffer, count * (Uint32) sizeof(SpriteInstance))) {
         return false;
     }
-    SDL_UploadToGPUBuffer(copy,
-        &(SDL_GPUTransferBufferLocation) { .transfer_buffer = instance_transfer },
-        &(SDL_GPUBufferRegion) {
-            .buffer = instance_buffer,
-            .size = count * (Uint32) sizeof(SpriteInstance)
-        },
-        true);
-    SDL_EndGPUCopyPass(copy);
     *instance_count = count;
     return true;
 }

@@ -19,6 +19,7 @@ target_sources(BulletCaster PRIVATE
         render/gpu/shader.c
         render/gpu/pipeline/sprite_stage.c
         render/gpu/texture.c
+        render/gpu/gpu.c
         render/gpu/pipeline/world_stage.c
         render/video.c
         world/world.c
