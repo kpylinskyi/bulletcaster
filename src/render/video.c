@@ -29,10 +29,7 @@ static SDL_Window *window = NULL;
 static SDL_GPUDevice *device = NULL;
 static SDL_Renderer *renderer = NULL;
 
-static SDL_GPUTexture *scene_color = NULL;
-static SDL_GPUTexture *scene_depth = NULL;
-static SDL_GPUTextureFormat scene_depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
-// renderer-side view of scene_color, used to composite it onto the window
+// Renderer-side view of the scene-owned GPU texture.
 static SDL_Texture *scene_texture = NULL;
 
 static double view_roll = 0.0;
@@ -43,60 +40,6 @@ static const float debug_text_padding = 4.0f;
 
 static char debug_text_lines[DEBUG_TEXT_MAX_LINES][DEBUG_TEXT_MAX_CHARS];
 static int debug_text_line_count = 0;
-
-static bool create_scene_targets(void) {
-    scene_color = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
-        .type = SDL_GPU_TEXTURETYPE_2D,
-        .format = VIDEO_SCENE_COLOR_FORMAT,
-        .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
-        .width = VIDEO_WIDTH,
-        .height = VIDEO_HEIGHT,
-        .layer_count_or_depth = 1,
-        .num_levels = 1
-    });
-    if (!scene_color) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene color target: %s", SDL_GetError());
-        return false;
-    }
-
-    scene_depth_format = SDL_GPUTextureSupportsFormat(
-        device,
-        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
-        SDL_GPU_TEXTURETYPE_2D,
-        SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET
-    ) ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT : SDL_GPU_TEXTUREFORMAT_D16_UNORM;
-
-    scene_depth = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
-        .type = SDL_GPU_TEXTURETYPE_2D,
-        .format = scene_depth_format,
-        .usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
-        .width = VIDEO_WIDTH,
-        .height = VIDEO_HEIGHT,
-        .layer_count_or_depth = 1,
-        .num_levels = 1
-    });
-    if (!scene_depth) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene depth target: %s", SDL_GetError());
-        return false;
-    }
-
-    const SDL_PropertiesID props = SDL_CreateProperties();
-    SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, scene_color);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, VIDEO_WIDTH);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, VIDEO_HEIGHT);
-    scene_texture = SDL_CreateTextureWithProperties(renderer, props);
-    SDL_DestroyProperties(props);
-
-    if (!scene_texture) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to wrap scene target: %s", SDL_GetError());
-        return false;
-    }
-
-    SDL_SetTextureBlendMode(scene_texture, SDL_BLENDMODE_NONE);
-
-    return true;
-}
 
 bool video_init(void) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
@@ -174,10 +117,6 @@ bool video_init(void) {
         SDL_LOGICAL_PRESENTATION_LETTERBOX
     );
 
-    if (!create_scene_targets()) {
-        goto fail;
-    }
-
     return true;
 
 fail:
@@ -190,6 +129,50 @@ void video_set_mouse_relative_mode(const bool enabled) {
     if (window) {
         SDL_SetWindowRelativeMouseMode(window, enabled);
     }
+}
+
+bool video_set_scene_texture(SDL_GPUTexture *texture) {
+    if (!texture) {
+        if (scene_texture) {
+            SDL_DestroyTexture(scene_texture);
+            scene_texture = NULL;
+        }
+        return true;
+    }
+
+    if (!renderer) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot wrap scene texture before video initialization");
+        return false;
+    }
+
+    const SDL_PropertiesID props = SDL_CreateProperties();
+    if (!props) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene texture properties: %s", SDL_GetError());
+        return false;
+    }
+
+    const bool properties_set = SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, texture)
+        && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32)
+        && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, VIDEO_WIDTH)
+        && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, VIDEO_HEIGHT);
+
+    SDL_Texture *wrapped_texture = properties_set ? SDL_CreateTextureWithProperties(renderer, props) : NULL;
+    SDL_DestroyProperties(props);
+
+    if (!wrapped_texture) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to wrap scene target: %s", SDL_GetError());
+        return false;
+    }
+
+    SDL_SetTextureBlendMode(wrapped_texture, SDL_BLENDMODE_NONE);
+
+    if (scene_texture) {
+        SDL_DestroyTexture(scene_texture);
+    }
+
+    scene_texture = wrapped_texture;
+
+    return true;
 }
 
 void video_set_view_transform(const double roll_angle, const double shear_amount) {
@@ -298,12 +281,6 @@ void video_teardown(void) {
     if (renderer)
         SDL_DestroyRenderer(renderer);
 
-    if (scene_color)
-        SDL_ReleaseGPUTexture(device, scene_color);
-
-    if (scene_depth)
-        SDL_ReleaseGPUTexture(device, scene_depth);
-
     if (device)
         SDL_DestroyGPUDevice(device);
 
@@ -313,8 +290,6 @@ void video_teardown(void) {
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 
     scene_texture = NULL;
-    scene_color = NULL;
-    scene_depth = NULL;
     renderer = NULL;
     device = NULL;
     window = NULL;
@@ -322,18 +297,6 @@ void video_teardown(void) {
 
 SDL_GPUDevice *video_internal_get_device(void) {
     return device;
-}
-
-SDL_GPUTexture *video_internal_get_scene_color(void) {
-    return scene_color;
-}
-
-SDL_GPUTexture *video_internal_get_scene_depth(void) {
-    return scene_depth;
-}
-
-SDL_GPUTextureFormat video_internal_get_scene_depth_format(void) {
-    return scene_depth_format;
 }
 
 int video_get_width(void) {

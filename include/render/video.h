@@ -7,12 +7,16 @@
 
 #include <stdbool.h>
 
+#include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_stdinc.h>
 
 bool video_init(void);
 void video_teardown(void);
 
 void video_set_mouse_relative_mode(bool enabled);
+
+// wraps a scene-owned GPU texture for presentation ( passing NULL releases the wrapper )
+bool video_set_scene_texture(SDL_GPUTexture *texture);
 
 // camera roll and horizontal shear applied to the scene when it is presented
 void video_set_view_transform(double roll_angle, double shear_amount);

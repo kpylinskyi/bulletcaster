@@ -6,14 +6,16 @@
 
 #include <SDL3/SDL.h>
 
-#include "render/raycast.h"
+#include "render/renderer.h"
 
-#include "render/shader.h"
-#include "render/texture.h"
-#include "render/texture_internal.h"
+#include "render/gpu/texture.h"
+#include "render/gpu/scene.h"
+#include "render/gpu/scene_internal.h"
 #include "render/video.h"
 #include "render/video_internal.h"
 #include "player/player.h"
+#include "render/gpu/shader_internal.h"
+#include "render/gpu/texture_internal.h"
 #include "world/world.h"
 
 // walls, floor and ceiling are ray cast per pixel in shaders/world.frag,
@@ -57,8 +59,8 @@ static SDL_GPUGraphicsPipeline *create_pipeline(
     const char *fragment_name, const ShaderResources fragment_resources,
     const SDL_GPUCompareOp depth_compare
 ) {
-    SDL_GPUShader *vertex = shader_load(device, vertex_name, vertex_resources);
-    SDL_GPUShader *fragment = shader_load(device, fragment_name, fragment_resources);
+    SDL_GPUShader *vertex = shader_internal_load(device, vertex_name, vertex_resources);
+    SDL_GPUShader *fragment = shader_internal_load(device, fragment_name, fragment_resources);
 
     SDL_GPUGraphicsPipeline *pipeline = NULL;
 
@@ -78,10 +80,10 @@ static SDL_GPUGraphicsPipeline *create_pipeline(
             },
             .target_info = {
                 .color_target_descriptions = &(SDL_GPUColorTargetDescription) {
-                    .format = VIDEO_SCENE_COLOR_FORMAT
+                    .format = SCENE_COLOR_FORMAT
                 },
                 .num_color_targets = 1,
-                .depth_stencil_format = video_internal_get_scene_depth_format(),
+                .depth_stencil_format = scene_internal_get_depth_format(),
                 .has_depth_stencil_target = true
             }
         });
@@ -179,10 +181,20 @@ static bool create_sprite_buffers(SDL_GPUDevice *device) {
     return true;
 }
 
-bool raycast_init(void) {
+bool renderer_init(void) {
     SDL_GPUDevice *device = video_internal_get_device();
     if (!device) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize raycaster without a GPU device");
+        return false;
+    }
+
+    if (!scene_init(device, video_get_width(), video_get_height())) {
+        renderer_teardown();
+        return false;
+    }
+
+    if (!video_set_scene_texture(scene_internal_get_color_texture())) {
+        renderer_teardown();
         return false;
     }
 
@@ -205,17 +217,19 @@ bool raycast_init(void) {
         .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
     });
 
-    if (!world_pipeline || !sprite_pipeline || !nearest_sampler ||
-        !upload_map(device) || !create_sprite_buffers(device)) {
-        raycast_teardown();
+    if (!world_pipeline || !sprite_pipeline || !nearest_sampler || !upload_map(device) || !create_sprite_buffers(device)) {
+        renderer_teardown();
         return false;
     }
 
     return true;
 }
 
-void raycast_teardown(void) {
+void renderer_teardown(void) {
     SDL_GPUDevice *device = video_internal_get_device();
+
+    // The SDL wrapper retains a reference to the scene GPU texture.
+    video_set_scene_texture(NULL);
 
     if (device) {
         SDL_WaitForGPUIdle(device);
@@ -235,6 +249,8 @@ void raycast_teardown(void) {
     sprite_buffer = NULL;
     sprite_transfer = NULL;
     sprite_capacity = 0;
+
+    scene_teardown();
 }
 
 static CameraUniforms get_camera_uniforms(void) {
@@ -319,7 +335,7 @@ static int upload_sprites(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd) {
     return count;
 }
 
-void raycast_render(void) {
+void renderer_render(void) {
     SDL_GPUDevice *device = video_internal_get_device();
     if (!device || !world_pipeline) return;
 
@@ -337,14 +353,14 @@ void raycast_render(void) {
 
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd,
         &(SDL_GPUColorTargetInfo) {
-            .texture = video_internal_get_scene_color(),
+            .texture = scene_internal_get_color_texture(),
             // the world pass writes every pixel
             .load_op = SDL_GPU_LOADOP_DONT_CARE,
             .store_op = SDL_GPU_STOREOP_STORE
         },
         1,
         &(SDL_GPUDepthStencilTargetInfo) {
-            .texture = video_internal_get_scene_depth(),
+            .texture = scene_internal_get_depth_texture(),
             .clear_depth = 1.0f,
             .load_op = SDL_GPU_LOADOP_CLEAR,
             .store_op = SDL_GPU_STOREOP_DONT_CARE,

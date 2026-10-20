@@ -8,10 +8,10 @@
 #include "input/input.h"
 #include "player/player.h"
 #include "core/rand.h"
-#include "render/metrics_overlay.h"
-#include "render/raycast.h"
+#include "render/overlay/metrics_overlay.h"
+#include "render/renderer.h"
 #include "render/video.h"
-#include "render/texture.h"
+#include "render/gpu/texture.h"
 #include "audio/audio.h"
 
 static bool relative_mouse_enabled = true;
@@ -29,7 +29,7 @@ int main(const int argc, char* argv[]) {
     if (!audio_init()) goto cleanup;
     if (!video_init()) goto cleanup;
     if (!texture_init()) goto cleanup;
-    if (!raycast_init()) goto cleanup;
+    if (!renderer_init()) goto cleanup;
     if (!input_init()) goto cleanup;
     if (!player_init()) goto cleanup;
 
@@ -73,7 +73,7 @@ int main(const int argc, char* argv[]) {
     exit_code = EXIT_SUCCESS;
 
 cleanup:
-    raycast_teardown();
+    renderer_teardown();
     texture_teardown();
     video_teardown();
     audio_teardown();
