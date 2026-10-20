@@ -30,7 +30,7 @@ bool renderer_3d_init(void) {
         return false;
     }
 
-    if (!pipeline_init(device)) {
+    if (!pipeline_init(device, scene_internal_get_depth_format())) {
         renderer_3d_teardown();
         return false;
     }

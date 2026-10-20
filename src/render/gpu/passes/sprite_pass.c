@@ -2,7 +2,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "render/gpu/scene_internal.h"
 #include "render/gpu/passes/pipeline_internal.h"
 #include "render/gpu/texture.h"
 #include "render/gpu/texture_internal.h"
@@ -19,16 +18,29 @@ typedef struct {
 static SDL_GPUGraphicsPipeline *pipeline = NULL;
 static SDL_GPUBuffer *instance_buffer = NULL;
 static SDL_GPUTransferBuffer *instance_transfer = NULL;
+static SDL_GPUSampler *sampler = NULL;
 static int instance_capacity = 0;
 
-bool sprite_pass_init(SDL_GPUDevice *device) {
+bool sprite_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
     if (!device) return false;
 
     pipeline = pipeline_internal_create(device,
         "sprite.vert", (ShaderResources) { .storage_buffers = 1, .uniform_buffers = 1 },
         "sprite.frag", (ShaderResources) { .samplers = 1 },
-        SDL_GPU_COMPAREOP_LESS);
-    if (!pipeline) {
+        SDL_GPU_COMPAREOP_LESS,
+        depth_format);
+    sampler = SDL_CreateGPUSampler(device, &(SDL_GPUSamplerCreateInfo) {
+        .min_filter = SDL_GPU_FILTER_NEAREST,
+        .mag_filter = SDL_GPU_FILTER_NEAREST,
+        .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+        .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+        .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+        .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
+    });
+    if (!pipeline || !sampler) {
+        if (!sampler) {
+            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create sprite sampler: %s", SDL_GetError());
+        }
         sprite_pass_teardown(device);
         return false;
     }
@@ -59,10 +71,12 @@ void sprite_pass_teardown(SDL_GPUDevice *device) {
         if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
         if (instance_buffer) SDL_ReleaseGPUBuffer(device, instance_buffer);
         if (instance_transfer) SDL_ReleaseGPUTransferBuffer(device, instance_transfer);
+        if (sampler) SDL_ReleaseGPUSampler(device, sampler);
     }
     pipeline = NULL;
     instance_buffer = NULL;
     instance_transfer = NULL;
+    sampler = NULL;
     instance_capacity = 0;
 }
 
@@ -114,7 +128,6 @@ void sprite_pass_record(SDL_GPURenderPass *pass, const Uint32 instance_count) {
 
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
     SDL_BindGPUVertexStorageBuffers(pass, 0, &instance_buffer, 1);
-    SDL_GPUSampler *sampler = scene_internal_get_sampler();
     SDL_BindGPUFragmentSamplers(pass, 0, &(SDL_GPUTextureSamplerBinding) {
         .texture = texture_internal_get_sprites(),
         .sampler = sampler

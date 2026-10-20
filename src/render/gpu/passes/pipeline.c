@@ -10,11 +10,10 @@
 #include "render/gpu/passes/sprite_pass.h"
 #include "render/gpu/passes/world_pass.h"
 #include "render/gpu/scene.h"
-#include "render/gpu/scene_internal.h"
 
 static SDL_GPUDevice *pipeline_device = NULL;
 
-bool pipeline_init(SDL_GPUDevice *device) {
+bool pipeline_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
     if (!device) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize pipeline without a GPU device");
         return false;
@@ -26,7 +25,7 @@ bool pipeline_init(SDL_GPUDevice *device) {
     }
 
     pipeline_device = device;
-    if (!world_pass_init(device) || !sprite_pass_init(device)) {
+    if (!world_pass_init(device, depth_format) || !sprite_pass_init(device, depth_format)) {
         pipeline_teardown();
         return false;
     }
@@ -46,7 +45,8 @@ SDL_GPUGraphicsPipeline *pipeline_internal_create(
     SDL_GPUDevice *device,
     const char *vertex_name, const ShaderResources vertex_resources,
     const char *fragment_name, const ShaderResources fragment_resources,
-    const SDL_GPUCompareOp depth_compare
+    const SDL_GPUCompareOp depth_compare,
+    const SDL_GPUTextureFormat depth_format
 ) {
     SDL_GPUShader *vertex = shader_internal_load(device, vertex_name, vertex_resources);
     SDL_GPUShader *fragment = shader_internal_load(device, fragment_name, fragment_resources);
@@ -71,7 +71,7 @@ SDL_GPUGraphicsPipeline *pipeline_internal_create(
                     .format = SCENE_COLOR_FORMAT
                 },
                 .num_color_targets = 1,
-                .depth_stencil_format = scene_internal_get_depth_format(),
+                .depth_stencil_format = depth_format,
                 .has_depth_stencil_target = true
             }
         });

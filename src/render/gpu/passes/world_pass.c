@@ -2,7 +2,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "render/gpu/scene_internal.h"
 #include "render/gpu/passes/pipeline_internal.h"
 #include "render/gpu/texture_internal.h"
 #include "render/gpu/gpu.h"
@@ -10,6 +9,7 @@
 
 static SDL_GPUGraphicsPipeline *pipeline = NULL;
 static SDL_GPUTexture *map_texture = NULL;
+static SDL_GPUSampler *sampler = NULL;
 
 static bool upload_world_map(SDL_GPUDevice *device) {
     map_texture = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
@@ -80,15 +80,28 @@ static bool upload_world_map(SDL_GPUDevice *device) {
     return submitted;
 }
 
-bool world_pass_init(SDL_GPUDevice *device) {
+bool world_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
     if (!device) return false;
 
     pipeline = pipeline_internal_create(device,
         "world.vert", (ShaderResources) {0},
         "world.frag", (ShaderResources) { .samplers = 2, .uniform_buffers = 1 },
-        SDL_GPU_COMPAREOP_ALWAYS);
+        SDL_GPU_COMPAREOP_ALWAYS,
+        depth_format);
 
-    if (!pipeline || !upload_world_map(device)) {
+    sampler = SDL_CreateGPUSampler(device, &(SDL_GPUSamplerCreateInfo) {
+        .min_filter = SDL_GPU_FILTER_NEAREST,
+        .mag_filter = SDL_GPU_FILTER_NEAREST,
+        .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+        .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+        .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+        .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
+    });
+
+    if (!pipeline || !sampler || !upload_world_map(device)) {
+        if (!sampler) {
+            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create world sampler: %s", SDL_GetError());
+        }
         world_pass_teardown(device);
         return false;
     }
@@ -100,14 +113,15 @@ void world_pass_teardown(SDL_GPUDevice *device) {
     if (device) {
         if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
         if (map_texture) SDL_ReleaseGPUTexture(device, map_texture);
+        if (sampler) SDL_ReleaseGPUSampler(device, sampler);
     }
 
     pipeline = NULL;
     map_texture = NULL;
+    sampler = NULL;
 }
 
 void world_pass_record(SDL_GPURenderPass *pass) {
-    SDL_GPUSampler *sampler = scene_internal_get_sampler();
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
     SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[]) {
         { .texture = map_texture, .sampler = sampler },

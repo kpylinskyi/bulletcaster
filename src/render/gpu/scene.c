@@ -20,7 +20,6 @@ static SDL_GPUDevice *device = NULL;
 static SDL_GPUTexture *color_texture = NULL;
 static SDL_GPUTexture *depth_texture = NULL;
 static SDL_GPUTextureFormat depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
-static SDL_GPUSampler *sampler = NULL;
 
 static CameraUniforms get_camera_uniforms(const FrameView *view) {
     return (CameraUniforms) {
@@ -96,26 +95,11 @@ bool scene_init(SDL_GPUDevice *gpu_device, const int width, const int height) {
         return false;
     }
 
-    sampler = SDL_CreateGPUSampler(device, &(SDL_GPUSamplerCreateInfo) {
-        .min_filter = SDL_GPU_FILTER_NEAREST,
-        .mag_filter = SDL_GPU_FILTER_NEAREST,
-        .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
-        .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
-        .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
-        .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
-    });
-    if (!sampler) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene sampler: %s", SDL_GetError());
-        scene_teardown();
-        return false;
-    }
-
     return true;
 }
 
 void scene_teardown(void) {
     if (device) {
-        if (sampler) SDL_ReleaseGPUSampler(device, sampler);
         if (depth_texture) SDL_ReleaseGPUTexture(device, depth_texture);
         if (color_texture) SDL_ReleaseGPUTexture(device, color_texture);
     }
@@ -124,7 +108,6 @@ void scene_teardown(void) {
     depth_texture = NULL;
     device = NULL;
     depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
-    sampler = NULL;
 }
 
 bool scene_render(const FrameView *view) {
@@ -185,14 +168,6 @@ SDL_GPUTexture *scene_internal_get_color_texture(void) {
     return color_texture;
 }
 
-SDL_GPUTexture *scene_internal_get_depth_texture(void) {
-    return depth_texture;
-}
-
 SDL_GPUTextureFormat scene_internal_get_depth_format(void) {
     return depth_format;
-}
-
-SDL_GPUSampler *scene_internal_get_sampler(void) {
-    return sampler;
 }
