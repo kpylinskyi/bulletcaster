@@ -2,8 +2,8 @@
 // Created by Kyrylo Pylinskyi on 20/10/2026.
 //
 
-#ifndef BULLETCASTER_UPLOAD_H
-#define BULLETCASTER_UPLOAD_H
+#ifndef BULLETCASTER_GPU_H
+#define BULLETCASTER_GPU_H
 
 #include <SDL3/SDL_gpu.h>
 
@@ -15,4 +15,4 @@ void gpu_end_copy_pass(SDL_GPUCopyPass *copy);
 
 bool gpu_upload_buffer(SDL_GPUCommandBuffer *cmd, SDL_GPUTransferBuffer *transfer, SDL_GPUBuffer *buffer, Uint32 size);
 
-#endif //BULLETCASTER_UPLOAD_H
+#endif //BULLETCASTER_GPU_H

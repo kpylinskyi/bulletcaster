@@ -2,13 +2,13 @@
 // Created by Kyrylo Pylinskyi on 28/08/2026.
 //
 
-#include "render/gpu/pipeline/pipeline.h"
-#include "render/gpu/pipeline/pipeline_internal.h"
+#include "render/gpu/passes/pipeline.h"
+#include "render/gpu/passes/pipeline_internal.h"
 
 #include <SDL3/SDL.h>
 
-#include "render/gpu/pipeline/sprite_pace.h"
-#include "render/gpu/pipeline/world_pace.h"
+#include "render/gpu/passes/sprite_pass.h"
+#include "render/gpu/passes/world_pass.h"
 #include "render/gpu/scene.h"
 #include "render/gpu/scene_internal.h"
 
@@ -26,7 +26,7 @@ bool pipeline_init(SDL_GPUDevice *device) {
     }
 
     pipeline_device = device;
-    if (!world_pace_init(device) || !sprite_pace_init(device)) {
+    if (!world_pass_init(device) || !sprite_pass_init(device)) {
         pipeline_teardown();
         return false;
     }
@@ -37,8 +37,8 @@ bool pipeline_init(SDL_GPUDevice *device) {
 void pipeline_teardown(void) {
     if (!pipeline_device) return;
 
-    sprite_pace_teardown(pipeline_device);
-    world_pace_teardown(pipeline_device);
+    sprite_pass_teardown(pipeline_device);
+    world_pass_teardown(pipeline_device);
     pipeline_device = NULL;
 }
 

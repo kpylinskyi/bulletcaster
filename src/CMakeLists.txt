@@ -16,13 +16,13 @@ target_sources(BulletCaster PRIVATE
         render/frame_view.c
         render/renderer_2d.c
         render/renderer_3d.c
-        render/gpu/pipeline/pipeline.c
+        render/gpu/passes/pipeline.c
         render/gpu/scene.c
         render/gpu/shader.c
-        render/gpu/pipeline/sprite_pace.c
+        render/gpu/passes/sprite_pass.c
         render/gpu/texture.c
         render/gpu/gpu.c
-        render/gpu/pipeline/world_pace.c
+        render/gpu/passes/world_pass.c
         render/video.c
         world/world.c
         world/tile.c

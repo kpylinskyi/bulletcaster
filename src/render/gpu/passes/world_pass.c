@@ -1,9 +1,9 @@
-#include "render/gpu/pipeline/world_pace.h"
+#include "render/gpu/passes/world_pass.h"
 
 #include <SDL3/SDL.h>
 
 #include "render/gpu/scene_internal.h"
-#include "render/gpu/pipeline/pipeline_internal.h"
+#include "render/gpu/passes/pipeline_internal.h"
 #include "render/gpu/texture_internal.h"
 #include "render/gpu/gpu.h"
 #include "world/world.h"
@@ -80,7 +80,7 @@ static bool upload_world_map(SDL_GPUDevice *device) {
     return submitted;
 }
 
-bool world_pace_init(SDL_GPUDevice *device) {
+bool world_pass_init(SDL_GPUDevice *device) {
     if (!device) return false;
 
     pipeline = pipeline_internal_create(device,
@@ -89,14 +89,14 @@ bool world_pace_init(SDL_GPUDevice *device) {
         SDL_GPU_COMPAREOP_ALWAYS);
 
     if (!pipeline || !upload_world_map(device)) {
-        world_pace_teardown(device);
+        world_pass_teardown(device);
         return false;
     }
 
     return true;
 }
 
-void world_pace_teardown(SDL_GPUDevice *device) {
+void world_pass_teardown(SDL_GPUDevice *device) {
     if (device) {
         if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
         if (map_texture) SDL_ReleaseGPUTexture(device, map_texture);
@@ -106,7 +106,7 @@ void world_pace_teardown(SDL_GPUDevice *device) {
     map_texture = NULL;
 }
 
-void world_pace_record(SDL_GPURenderPass *pass) {
+void world_pass_record(SDL_GPURenderPass *pass) {
     SDL_GPUSampler *sampler = scene_internal_get_sampler();
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
     SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[]) {

@@ -8,7 +8,7 @@
 #include "render/video_internal.h"
 #include "render/renderer_3d.h"
 #include "render/frame_view.h"
-#include "render/gpu/pipeline/pipeline.h"
+#include "render/gpu/passes/pipeline.h"
 #include "render/gpu/scene.h"
 #include "render/gpu/scene_internal.h"
 #include "render/gpu/texture.h"

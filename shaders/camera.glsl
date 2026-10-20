@@ -1,5 +1,5 @@
 /* Camera uniforms shared by the world and sprite passes.
- * Must match CameraUniforms declared in src/render/uniforms/camera_uniforms.h (std140).
+ * Must match CameraUniforms declared in include/render/uniforms/camera_uniforms.h (std140).
  * Define CAMERA_SET before including: 1 for vertex shaders, 3 for fragment shaders.
  */
 
