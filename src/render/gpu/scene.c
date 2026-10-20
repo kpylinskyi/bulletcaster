@@ -118,21 +118,14 @@ bool scene_init(SDL_GPUDevice *gpu_device, const int width, const int height) {
         return false;
     }
 
-    if (!world_stage_init(device) || !sprite_stage_init(device)) {
-        scene_teardown();
-        return false;
-    }
-
     return true;
 }
 
 void scene_teardown(void) {
     if (device) {
-        sprite_stage_teardown(device);
-        world_stage_teardown(device);
         if (sampler) SDL_ReleaseGPUSampler(device, sampler);
-        if (color_texture) SDL_ReleaseGPUTexture(device, color_texture);
         if (depth_texture) SDL_ReleaseGPUTexture(device, depth_texture);
+        if (color_texture) SDL_ReleaseGPUTexture(device, color_texture);
     }
 
     color_texture = NULL;
