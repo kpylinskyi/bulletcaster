@@ -115,13 +115,10 @@ void video_set_mouse_relative_mode(const bool enabled) {
     }
 }
 
-bool video_set_scene_texture(SDL_GPUTexture *texture) {
-    if (!texture) {
-        if (scene_texture) {
-            SDL_DestroyTexture(scene_texture);
-            scene_texture = NULL;
-        }
-        return true;
+bool video_set_scene_texture(SDL_GPUTexture *texture, const int width, const int height) {
+    if (!texture || width <= 0 || height <= 0) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot wrap scene texture with invalid texture or dimensions");
+        return false;
     }
 
     if (!renderer) {
@@ -137,8 +134,8 @@ bool video_set_scene_texture(SDL_GPUTexture *texture) {
 
     const bool properties_set = SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, texture)
         && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32)
-        && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, VIDEO_WIDTH)
-        && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, VIDEO_HEIGHT);
+        && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, width)
+        && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, height);
 
     SDL_Texture *wrapped_texture = properties_set ? SDL_CreateTextureWithProperties(renderer, props) : NULL;
     SDL_DestroyProperties(props);
@@ -159,6 +156,13 @@ bool video_set_scene_texture(SDL_GPUTexture *texture) {
     return true;
 }
 
+void video_destroy_scene_texture(void) {
+    if (scene_texture) {
+        SDL_DestroyTexture(scene_texture);
+        scene_texture = NULL;
+    }
+}
+
 void video_teardown(void) {
     video_set_mouse_relative_mode(false);
 
@@ -166,7 +170,7 @@ void video_teardown(void) {
         SDL_WaitForGPUIdle(device);
 
     if (scene_texture)
-        SDL_DestroyTexture(scene_texture);
+        video_destroy_scene_texture();
 
     if (renderer)
         SDL_DestroyRenderer(renderer);
@@ -179,7 +183,6 @@ void video_teardown(void) {
 
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 
-    scene_texture = NULL;
     renderer = NULL;
     device = NULL;
     window = NULL;

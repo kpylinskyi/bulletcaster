@@ -14,8 +14,8 @@ void video_teardown(void);
 
 void video_set_mouse_relative_mode(bool enabled);
 
-// wraps a scene-owned GPU texture for presentation ( passing NULL releases the wrapper )
-bool video_set_scene_texture(SDL_GPUTexture *texture);
+bool video_set_scene_texture(SDL_GPUTexture *texture, int width, int height);
+void video_destroy_scene_texture(void);
 
 int video_get_width(void);
 int video_get_height(void);

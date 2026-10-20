@@ -19,7 +19,10 @@ bool renderer_3d_init(void) {
         return false;
     }
 
-    if (!scene_init(device, video_get_width(), video_get_height())) {
+    const int scene_width = video_get_width();
+    const int scene_height = video_get_height();
+
+    if (!scene_init(device, scene_width, scene_height)) {
         renderer_3d_teardown();
         return false;
     }
@@ -34,7 +37,7 @@ bool renderer_3d_init(void) {
         return false;
     }
 
-    if (!video_set_scene_texture(scene_internal_get_color_texture())) {
+    if (!video_set_scene_texture(scene_internal_get_color_texture(), scene_width, scene_height)) {
         renderer_3d_teardown();
         return false;
     }
@@ -44,7 +47,7 @@ bool renderer_3d_init(void) {
 
 void renderer_3d_teardown(void) {
     // The SDL wrapper retains a reference to the scene GPU texture.
-    video_set_scene_texture(NULL);
+    video_destroy_scene_texture();
 
     scene_teardown();
     pipeline_teardown();
