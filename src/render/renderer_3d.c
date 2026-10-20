@@ -7,7 +7,6 @@
 #include "render/video.h"
 #include "render/video_internal.h"
 #include "render/renderer_3d.h"
-#include "render/frame_view.h"
 #include "render/gpu/passes/pipeline.h"
 #include "render/gpu/scene.h"
 #include "render/gpu/scene_internal.h"
@@ -58,15 +57,6 @@ void renderer_3d_teardown(void) {
     scene_teardown();
 }
 
-bool renderer_3d_render(FrameView *out_view) {
-    if (!out_view) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot render scene without a frame view output");
-        return false;
-    }
-
-    const FrameView view = frame_view_build();
-    if (!scene_render(&view)) return false;
-
-    *out_view = view;
-    return true;
+bool renderer_3d_render(const FrameView *view) {
+    return scene_render(view);
 }

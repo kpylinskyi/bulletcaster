@@ -10,6 +10,7 @@
 #include "core/rand.h"
 #include "render/overlay/metrics_overlay.h"
 #include "render/frame.h"
+#include "render/frame_view.h"
 #include "render/renderer_2d.h"
 #include "render/renderer_3d.h"
 #include "render/video.h"
@@ -58,7 +59,7 @@ int main(const int argc, char* argv[]) {
             metrics_section_end(METRICS_SECTION_UPDATE);
 
             metrics_section_begin(METRICS_SECTION_SUBMIT);
-            FrameView view;
+            const FrameView view = frame_view_build();
             const bool frame_ready = renderer_3d_render(&view);
             metrics_section_end(METRICS_SECTION_SUBMIT);
 

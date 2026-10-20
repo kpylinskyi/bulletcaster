@@ -13,6 +13,6 @@
 bool renderer_3d_init(void);
 void renderer_3d_teardown(void);
 
-bool renderer_3d_render(FrameView *view);
+bool renderer_3d_render(const FrameView *view);
 
 #endif //BULLETCASTER_RENDERER_3D_H
