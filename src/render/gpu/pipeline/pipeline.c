@@ -7,8 +7,40 @@
 
 #include <SDL3/SDL.h>
 
+#include "render/gpu/pipeline/sprite_stage.h"
+#include "render/gpu/pipeline/world_stage.h"
 #include "render/gpu/scene.h"
 #include "render/gpu/scene_internal.h"
+
+static SDL_GPUDevice *pipeline_device = NULL;
+
+bool pipeline_init(SDL_GPUDevice *device) {
+    if (!device) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize pipeline without a GPU device");
+        return false;
+    }
+
+    if (pipeline_device) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Pipeline is already initialized");
+        return false;
+    }
+
+    pipeline_device = device;
+    if (!world_stage_init(device) || !sprite_stage_init(device)) {
+        pipeline_teardown();
+        return false;
+    }
+
+    return true;
+}
+
+void pipeline_teardown(void) {
+    if (!pipeline_device) return;
+
+    sprite_stage_teardown(pipeline_device);
+    world_stage_teardown(pipeline_device);
+    pipeline_device = NULL;
+}
 
 SDL_GPUGraphicsPipeline *pipeline_internal_create(
     SDL_GPUDevice *device,
