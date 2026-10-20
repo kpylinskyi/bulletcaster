@@ -12,5 +12,6 @@ bool renderer_init(void);
 void renderer_teardown(void);
 
 void renderer_render(void);
+void renderer_present(void);
 
 #endif //BULLETCASTER_RENDERER_H

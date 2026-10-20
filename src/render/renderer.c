@@ -50,3 +50,7 @@ void renderer_render(void) {
         video_set_view_transform(view.roll, view.shear);
     }
 }
+
+void renderer_present(void) {
+    video_present();
+}

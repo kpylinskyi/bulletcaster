@@ -65,7 +65,7 @@ int main(const int argc, char* argv[]) {
             }
 
             metrics_section_begin(METRICS_SECTION_PRESENT);
-            video_present();
+            renderer_present();
             metrics_section_end(METRICS_SECTION_PRESENT);
         }
     }
