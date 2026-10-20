@@ -1,4 +1,4 @@
-#include "render/gpu/pipeline/sprite_stage.h"
+#include "render/gpu/pipeline/sprite_pace.h"
 
 #include <SDL3/SDL.h>
 
@@ -21,7 +21,7 @@ static SDL_GPUBuffer *instance_buffer = NULL;
 static SDL_GPUTransferBuffer *instance_transfer = NULL;
 static int instance_capacity = 0;
 
-bool sprite_stage_init(SDL_GPUDevice *device) {
+bool sprite_pace_init(SDL_GPUDevice *device) {
     if (!device) return false;
 
     pipeline = pipeline_internal_create(device,
@@ -29,7 +29,7 @@ bool sprite_stage_init(SDL_GPUDevice *device) {
         "sprite.frag", (ShaderResources) { .samplers = 1 },
         SDL_GPU_COMPAREOP_LESS);
     if (!pipeline) {
-        sprite_stage_teardown(device);
+        sprite_pace_teardown(device);
         return false;
     }
 
@@ -46,7 +46,7 @@ bool sprite_stage_init(SDL_GPUDevice *device) {
         });
         if (!instance_buffer || !instance_transfer) {
             SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create sprite instance buffers: %s", SDL_GetError());
-            sprite_stage_teardown(device);
+            sprite_pace_teardown(device);
             return false;
         }
     }
@@ -54,7 +54,7 @@ bool sprite_stage_init(SDL_GPUDevice *device) {
     return true;
 }
 
-void sprite_stage_teardown(SDL_GPUDevice *device) {
+void sprite_pace_teardown(SDL_GPUDevice *device) {
     if (device) {
         if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
         if (instance_buffer) SDL_ReleaseGPUBuffer(device, instance_buffer);
@@ -66,7 +66,7 @@ void sprite_stage_teardown(SDL_GPUDevice *device) {
     instance_capacity = 0;
 }
 
-bool sprite_stage_upload(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd, Uint32 *instance_count) {
+bool sprite_pace_upload(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd, Uint32 *instance_count) {
     if (!device || !cmd || !instance_count) return false;
     *instance_count = 0;
     if (instance_capacity <= 0) return true;
@@ -109,7 +109,7 @@ bool sprite_stage_upload(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd, Uint3
     return true;
 }
 
-void sprite_stage_record(SDL_GPURenderPass *pass, const Uint32 instance_count) {
+void sprite_pace_record(SDL_GPURenderPass *pass, const Uint32 instance_count) {
     if (instance_count == 0) return;
 
     SDL_BindGPUGraphicsPipeline(pass, pipeline);

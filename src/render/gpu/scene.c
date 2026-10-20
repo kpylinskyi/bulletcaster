@@ -4,8 +4,8 @@
 
 #include "render/gpu/scene.h"
 #include "render/gpu/scene_internal.h"
-#include "render/gpu/pipeline/sprite_stage.h"
-#include "render/gpu/pipeline/world_stage.h"
+#include "render/gpu/pipeline/sprite_pace.h"
+#include "render/gpu/pipeline/world_pace.h"
 #include "render/uniforms/camera_uniforms.h"
 #include "world/tile.h"
 #include "world/world.h"
@@ -144,7 +144,7 @@ bool scene_render(const FrameView *view) {
     SDL_PushGPUFragmentUniformData(cmd, 0, &camera, sizeof(camera));
 
     Uint32 sprite_count = 0;
-    if (!sprite_stage_upload(device, cmd, &sprite_count)) {
+    if (!sprite_pace_upload(device, cmd, &sprite_count)) {
         SDL_CancelGPUCommandBuffer(cmd);
         return false;
     }
@@ -170,8 +170,8 @@ bool scene_render(const FrameView *view) {
         return false;
     }
 
-    world_stage_record(pass);
-    sprite_stage_record(pass, sprite_count);
+    world_pace_record(pass);
+    sprite_pace_record(pass, sprite_count);
     SDL_EndGPURenderPass(pass);
 
     if (!SDL_SubmitGPUCommandBuffer(cmd)) {

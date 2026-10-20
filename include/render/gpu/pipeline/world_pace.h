@@ -8,8 +8,8 @@
 #include <stdbool.h>
 #include <SDL3/SDL_gpu.h>
 
-bool world_stage_init(SDL_GPUDevice *device);
-void world_stage_teardown(SDL_GPUDevice *device);
-void world_stage_record(SDL_GPURenderPass *pass);
+bool world_pace_init(SDL_GPUDevice *device);
+void world_pace_teardown(SDL_GPUDevice *device);
+void world_pace_record(SDL_GPURenderPass *pass);
 
 #endif //BULLETCASTER_WORLD_STAGE_H

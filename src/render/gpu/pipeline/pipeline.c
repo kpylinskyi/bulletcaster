@@ -7,8 +7,8 @@
 
 #include <SDL3/SDL.h>
 
-#include "render/gpu/pipeline/sprite_stage.h"
-#include "render/gpu/pipeline/world_stage.h"
+#include "render/gpu/pipeline/sprite_pace.h"
+#include "render/gpu/pipeline/world_pace.h"
 #include "render/gpu/scene.h"
 #include "render/gpu/scene_internal.h"
 
@@ -26,7 +26,7 @@ bool pipeline_init(SDL_GPUDevice *device) {
     }
 
     pipeline_device = device;
-    if (!world_stage_init(device) || !sprite_stage_init(device)) {
+    if (!world_pace_init(device) || !sprite_pace_init(device)) {
         pipeline_teardown();
         return false;
     }
@@ -37,8 +37,8 @@ bool pipeline_init(SDL_GPUDevice *device) {
 void pipeline_teardown(void) {
     if (!pipeline_device) return;
 
-    sprite_stage_teardown(pipeline_device);
-    world_stage_teardown(pipeline_device);
+    sprite_pace_teardown(pipeline_device);
+    world_pace_teardown(pipeline_device);
     pipeline_device = NULL;
 }
 
