@@ -43,18 +43,12 @@ bool renderer_3d_init(void) {
 }
 
 void renderer_3d_teardown(void) {
-    SDL_GPUDevice *device = video_internal_get_device();
-
     // The SDL wrapper retains a reference to the scene GPU texture.
     video_set_scene_texture(NULL);
 
-    if (device) {
-        SDL_WaitForGPUIdle(device);
-    }
-
+    scene_teardown();
     pipeline_teardown();
     texture_teardown();
-    scene_teardown();
 }
 
 bool renderer_3d_render(const FrameView *view) {

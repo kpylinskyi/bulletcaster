@@ -114,6 +114,7 @@ bool scene_init(SDL_GPUDevice *gpu_device, const int width, const int height) {
 
 void scene_teardown(void) {
     if (device) {
+        SDL_WaitForGPUIdle(device);
         if (depth_texture) SDL_ReleaseGPUTexture(device, depth_texture);
         if (color_texture) SDL_ReleaseGPUTexture(device, color_texture);
     }
