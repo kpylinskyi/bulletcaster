@@ -242,8 +242,8 @@ static void video_render_debug_text(void) {
 
 // where a scene pixel lands on screen: un-roll around the center, then shear rows sideways
 static SDL_FPoint view_transform_point(const double x, const double y) {
-    const double center_x = VIDEO_WIDTH / 2.0;
-    const double center_y = VIDEO_HEIGHT / 2.0;
+    const double center_x = (double) VIDEO_WIDTH / 2.0;
+    const double center_y = (double) VIDEO_HEIGHT / 2.0;
     const double cosine = cos(view_roll);
     const double sine = sin(view_roll);
 
