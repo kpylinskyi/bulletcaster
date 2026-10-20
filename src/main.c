@@ -56,9 +56,9 @@ int main(const int argc, char* argv[]) {
             player_update(dt);
             metrics_section_end(METRICS_SECTION_UPDATE);
 
-            metrics_section_begin(METRICS_SECTION_RENDER);
-            raycast_render();
-            metrics_section_end(METRICS_SECTION_RENDER);
+            metrics_section_begin(METRICS_SECTION_SUBMIT);
+            renderer_render();
+            metrics_section_end(METRICS_SECTION_SUBMIT);
 
             if (input_show_metrics()) {
                 metrics_overlay_draw();
