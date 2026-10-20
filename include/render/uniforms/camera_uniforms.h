@@ -5,6 +5,8 @@
 #ifndef BULLETCASTER_CAMERA_UNIFORMS_H
 #define BULLETCASTER_CAMERA_UNIFORMS_H
 
+#include <SDL3/SDL_stdinc.h>
+
 typedef struct {
     float pos_dir[4];
     float plane_screen[4];
