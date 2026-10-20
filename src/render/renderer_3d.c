@@ -7,7 +7,7 @@
 #include "render/video.h"
 #include "render/video_internal.h"
 #include "render/renderer_3d.h"
-#include "render/gpu/passes/pipeline.h"
+#include "render/gpu/passes/passes.h"
 #include "render/gpu/scene.h"
 #include "render/gpu/scene_internal.h"
 #include "render/gpu/texture.h"
@@ -32,7 +32,7 @@ bool renderer_3d_init(void) {
         return false;
     }
 
-    if (!pipeline_init(device, scene_internal_get_depth_format())) {
+    if (!passes_init(device, scene_internal_get_depth_format())) {
         renderer_3d_teardown();
         return false;
     }
@@ -50,7 +50,7 @@ void renderer_3d_teardown(void) {
     video_destroy_scene_texture();
 
     scene_teardown();
-    pipeline_teardown();
+    passes_teardown();
     texture_teardown();
 }
 

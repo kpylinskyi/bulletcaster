@@ -2,7 +2,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "render/gpu/passes/pipeline_internal.h"
+#include "render/gpu/passes/passes_internal.h"
 #include "render/gpu/texture_internal.h"
 #include "render/gpu/gpu.h"
 #include "world/world.h"
@@ -63,7 +63,7 @@ static bool upload_world_map(SDL_GPUDevice *device) {
 bool world_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
     if (!device) return false;
 
-    pipeline = pipeline_internal_create(device,
+    pipeline = passes_internal_create_graphics_pipeline(device,
         "world.vert", (ShaderResources) {0},
         "world.frag", (ShaderResources) { .samplers = 2, .uniform_buffers = 1 },
         SDL_GPU_COMPAREOP_ALWAYS,

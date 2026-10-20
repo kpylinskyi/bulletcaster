@@ -2,7 +2,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "render/gpu/passes/pipeline_internal.h"
+#include "render/gpu/passes/passes_internal.h"
 #include "render/gpu/texture.h"
 #include "render/gpu/texture_internal.h"
 #include "render/gpu/gpu.h"
@@ -24,7 +24,7 @@ static int instance_capacity = 0;
 bool sprite_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
     if (!device) return false;
 
-    pipeline = pipeline_internal_create(device,
+    pipeline = passes_internal_create_graphics_pipeline(device,
         "sprite.vert", (ShaderResources) { .storage_buffers = 1, .uniform_buffers = 1 },
         "sprite.frag", (ShaderResources) { .samplers = 1 },
         SDL_GPU_COMPAREOP_LESS,

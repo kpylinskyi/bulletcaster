@@ -2,46 +2,46 @@
 // Created by Kyrylo Pylinskyi on 28/08/2026.
 //
 
-#include "render/gpu/passes/pipeline.h"
-#include "render/gpu/passes/pipeline_internal.h"
+#include "render/gpu/passes/passes.h"
+#include "render/gpu/passes/passes_internal.h"
 
 #include <SDL3/SDL.h>
 
 #include "render/gpu/passes/sprite_pass.h"
-#include "render/gpu/passes/world_pass.h"
 #include "render/gpu/scene.h"
+#include "render/gpu/passes/world_pass.h"
 
-static SDL_GPUDevice *pipeline_device = NULL;
+static SDL_GPUDevice *passes_device = NULL;
 
-bool pipeline_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
+bool passes_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
     if (!device) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize pipeline without a GPU device");
         return false;
     }
 
-    if (pipeline_device) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Pipeline is already initialized");
+    if (passes_device) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Render passes are already initialized");
         return false;
     }
 
-    pipeline_device = device;
+    passes_device = device;
     if (!world_pass_init(device, depth_format) || !sprite_pass_init(device, depth_format)) {
-        pipeline_teardown();
+        passes_teardown();
         return false;
     }
 
     return true;
 }
 
-void pipeline_teardown(void) {
-    if (!pipeline_device) return;
+void passes_teardown(void) {
+    if (!passes_device) return;
 
-    sprite_pass_teardown(pipeline_device);
-    world_pass_teardown(pipeline_device);
-    pipeline_device = NULL;
+    sprite_pass_teardown(passes_device);
+    world_pass_teardown(passes_device);
+    passes_device = NULL;
 }
 
-SDL_GPUGraphicsPipeline *pipeline_internal_create(
+SDL_GPUGraphicsPipeline *passes_internal_create_graphics_pipeline(
     SDL_GPUDevice *device,
     const char *vertex_name, const ShaderResources vertex_resources,
     const char *fragment_name, const ShaderResources fragment_resources,
@@ -77,7 +77,7 @@ SDL_GPUGraphicsPipeline *pipeline_internal_create(
         });
         if (!pipeline) {
             SDL_LogError(SDL_LOG_CATEGORY_RENDER,
-                "Failed to create pipeline '%s' + '%s': %s",
+                "Failed to create graphics pipeline '%s' + '%s': %s",
                 vertex_name, fragment_name, SDL_GetError());
         }
     }
