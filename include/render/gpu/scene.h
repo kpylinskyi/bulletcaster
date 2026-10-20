@@ -15,6 +15,6 @@
 bool scene_init(SDL_GPUDevice *device, int width, int height);
 void scene_teardown(void);
 
-void scene_render(const FrameView *view);
+bool scene_render(const FrameView *view);
 
 #endif //BULLETCASTER_SCENE_H

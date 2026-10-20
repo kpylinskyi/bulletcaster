@@ -11,10 +11,15 @@ target_sources(BulletCaster PRIVATE
         player/player.c
         player/player_movement.c
         player/player_view.c
-        render/metrics_overlay.c
-        render/raycast.c
-        render/shader.c
-        render/texture.c
+        render/overlay/metrics_overlay.c
+        render/frame_view.c
+        render/renderer.c
+        render/gpu/pipeline/pipeline.c
+        render/gpu/scene.c
+        render/gpu/shader.c
+        render/gpu/pipeline/sprite_stage.c
+        render/gpu/texture.c
+        render/gpu/pipeline/world_stage.c
         render/video.c
         world/world.c
         world/tile.c
