@@ -12,6 +12,6 @@ typedef struct FrameView {
     int width, height;
 } FrameView;
 
-void frame_view_build(FrameView *view);
+FrameView frame_view_build(void);
 
 #endif //BULLETCASTER_FRAME_VIEW_H

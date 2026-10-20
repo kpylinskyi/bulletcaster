@@ -2,18 +2,16 @@
 // Created by Kyrylo Pylinskyi on 28/08/2026.
 //
 
-#include <math.h>
-
 #include <SDL3/SDL.h>
 
 #include "render/renderer.h"
+#include "render/frame_view.h"
 
 #include "render/gpu/texture.h"
 #include "render/gpu/scene.h"
 #include "render/gpu/scene_internal.h"
 #include "render/video.h"
 #include "render/video_internal.h"
-#include "player/player.h"
 #include "render/gpu/shader_internal.h"
 #include "render/gpu/texture_internal.h"
 #include "world/world.h"
@@ -37,6 +35,8 @@ typedef struct {
     float projection[4];
     Sint32 surfaces[4];
 } CameraUniforms;
+
+_Static_assert(sizeof(CameraUniforms) == 64, "CameraUniforms must match camera.glsl std140 layout");
 
 // Must match SpriteInstance in shaders/sprite.vert (std430).
 typedef struct {
@@ -253,30 +253,20 @@ void renderer_teardown(void) {
     scene_teardown();
 }
 
-static CameraUniforms get_camera_uniforms(void) {
-    const double plane_x = player_get_plane_x();
-    const double plane_y = player_get_plane_y();
-    const int screen_width = video_get_width();
-    const int screen_height = video_get_height();
-
-    const double focal_length = screen_width / (2 * hypot(plane_x, plane_y));
-    const int horizon_y = screen_height / 2
-                        + (int) lround(focal_length * tan(player_get_pitch_offset()))
-                        + (int) lround(player_get_bob_offset());
-
+static CameraUniforms get_camera_uniforms(const FrameView *view) {
     return (CameraUniforms) {
         .pos_dir = {
-            (float) player_get_pos_x(), (float) player_get_pos_y(),
-            (float) player_get_dir_x(), (float) player_get_dir_y()
+            (float) view->pos_x, (float) view->pos_y,
+            (float) view->dir_x, (float) view->dir_y
         },
         .plane_screen = {
-            (float) plane_x, (float) plane_y,
-            (float) screen_width, (float) screen_height
+            (float) view->plane_x, (float) view->plane_y,
+            (float) view->width, (float) view->height
         },
         .projection = {
-            (float) player_get_height_offset(),
-            (float) focal_length,
-            (float) horizon_y,
+            (float) view->camera_height,
+            (float) view->focal_length,
+            (float) view->horizon_y,
             raycast_depth_far
         },
         .surfaces = {
@@ -345,7 +335,9 @@ void renderer_render(void) {
         return;
     }
 
-    const CameraUniforms camera = get_camera_uniforms();
+    const FrameView view = frame_view_build();
+
+    const CameraUniforms camera = get_camera_uniforms(&view);
     SDL_PushGPUVertexUniformData(cmd, 0, &camera, sizeof(camera));
     SDL_PushGPUFragmentUniformData(cmd, 0, &camera, sizeof(camera));
 
@@ -390,5 +382,5 @@ void renderer_render(void) {
     SDL_EndGPURenderPass(pass);
     SDL_SubmitGPUCommandBuffer(cmd);
 
-    video_set_view_transform(player_get_tilt_offset(), player_get_shear_offset());
+    video_set_view_transform(view.roll, view.shear);
 }
