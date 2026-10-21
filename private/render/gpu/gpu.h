@@ -18,6 +18,8 @@ SDL_GPUTexture *gpu_create_texture_2d(
     SDL_GPUTextureUsageFlags usage
 );
 
+SDL_GPUTextureFormat gpu_pick_depth_format(SDL_GPUDevice *device);
+
 SDL_GPUCopyPass *gpu_begin_copy_pass(SDL_GPUCommandBuffer *cmd);
 void gpu_end_copy_pass(SDL_GPUCopyPass *copy);
 

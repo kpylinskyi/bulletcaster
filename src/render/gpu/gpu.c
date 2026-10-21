@@ -6,7 +6,7 @@
 
 #include <SDL3/SDL.h>
 
-#include <stdint.h>
+#include <stddef.h>
 
 void *gpu_map_transfer_buffer(SDL_GPUDevice *device, SDL_GPUTransferBuffer *transfer, const bool cycle) {
     if (!device || !transfer) {
@@ -50,6 +50,33 @@ SDL_GPUTexture *gpu_create_texture_2d(
         .layer_count_or_depth = 1,
         .num_levels = 1
     });
+}
+
+SDL_GPUTextureFormat gpu_pick_depth_format(SDL_GPUDevice *device) {
+    if (!device) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot pick a depth format without a GPU device");
+        return SDL_GPU_TEXTUREFORMAT_INVALID;
+    }
+
+    static const SDL_GPUTextureFormat depth_formats[] = {
+        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+        SDL_GPU_TEXTUREFORMAT_D24_UNORM,
+        SDL_GPU_TEXTUREFORMAT_D16_UNORM
+    };
+
+    for (size_t i = 0; i < sizeof(depth_formats) / sizeof(depth_formats[0]); ++i) {
+        if (SDL_GPUTextureSupportsFormat(
+            device,
+            depth_formats[i],
+            SDL_GPU_TEXTURETYPE_2D,
+            SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET
+        )) {
+            return depth_formats[i];
+        }
+    }
+
+    SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GPU device does not support a usable depth texture format");
+    return SDL_GPU_TEXTUREFORMAT_INVALID;
 }
 
 SDL_GPUCopyPass *gpu_begin_copy_pass(SDL_GPUCommandBuffer *cmd) {

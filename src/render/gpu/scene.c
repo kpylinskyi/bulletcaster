@@ -83,12 +83,11 @@ bool scene_init(SDL_GPUDevice *gpu_device, const int width, const int height) {
         return false;
     }
 
-    depth_format = SDL_GPUTextureSupportsFormat(
-        device,
-        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
-        SDL_GPU_TEXTURETYPE_2D,
-        SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET
-    ) ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT : SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    depth_format = gpu_pick_depth_format(device);
+    if (depth_format == SDL_GPU_TEXTUREFORMAT_INVALID) {
+        scene_teardown();
+        return false;
+    }
 
     depth_texture = gpu_create_texture_2d(device,
         (Uint32) width,
