@@ -8,9 +8,11 @@
 #include <stdbool.h>
 #include <SDL3/SDL_gpu.h>
 
-bool sprite_pass_init(SDL_GPUDevice *device, SDL_GPUTextureFormat depth_format);
-void sprite_pass_teardown(SDL_GPUDevice *device);
-bool sprite_pass_upload(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd, Uint32 *instance_count);
+#include "render/gpu/gpu_device.h"
+
+bool sprite_pass_init(GpuDevice * gpu, SDL_GPUTextureFormat depth_format);
+void sprite_pass_teardown(const GpuDevice * gpu);
+bool sprite_pass_upload(const GpuDevice * gpu, SDL_GPUCommandBuffer *cmd, Uint32 *instance_count);
 void sprite_pass_record(SDL_GPURenderPass *pass, Uint32 instance_count);
 
 #endif //BULLETCASTER_SPRITE_PASS_H

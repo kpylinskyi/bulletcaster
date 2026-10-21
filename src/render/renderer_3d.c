@@ -12,8 +12,8 @@
 #include "render/gpu/texture.h"
 
 bool renderer_3d_init(void) {
-    SDL_GPUDevice *device = video_internal_get_device();
-    if (!device) {
+    GpuDevice * gpu = video_internal_get_gpu();
+    if (!gpu) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize raycaster without a GPU device");
         return false;
     }
@@ -21,17 +21,17 @@ bool renderer_3d_init(void) {
     const int scene_width = video_get_width();
     const int scene_height = video_get_height();
 
-    if (!scene_init(device, scene_width, scene_height)) {
+    if (!scene_init(gpu, scene_width, scene_height)) {
         renderer_3d_teardown();
         return false;
     }
 
-    if (!texture_init()) {
+    if (!texture_init(gpu)) {
         renderer_3d_teardown();
         return false;
     }
 
-    if (!passes_init(device, scene_get_depth_format())) {
+    if (!passes_init(gpu, scene_get_depth_format())) {
         renderer_3d_teardown();
         return false;
     }

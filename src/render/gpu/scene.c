@@ -17,7 +17,7 @@ static const float raycast_depth_far = 256.0f;
 static const TileTextureId raycast_ceiling_tile = TILE_BLUE_BRICK_LIGHT;
 static const TileTextureId raycast_floor_tile = TILE_ROCK_DARK;
 
-static SDL_GPUDevice *device = NULL;
+static GpuDevice * gpu = NULL;
 static SDL_GPUTexture *color_texture = NULL;
 static SDL_GPUTexture *depth_texture = NULL;
 static SDL_GPUTextureFormat depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
@@ -61,18 +61,20 @@ static void log_render_failure(const char *message, const char *details) {
     render_failed = true;
 }
 
-bool scene_init(SDL_GPUDevice *gpu_device, const int width, const int height) {
+bool scene_init(GpuDevice * gpu_device, const int width, const int height) {
     if (!gpu_device || width <= 0 || height <= 0) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize scene targets with invalid device or dimensions");
         return false;
     }
 
-    if (device || color_texture || depth_texture) {
+    if (gpu || color_texture || depth_texture) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Scene targets are already initialized");
         return false;
     }
 
-    device = gpu_device;
+    gpu = gpu_device;
+    SDL_GPUDevice * device = gpu_device_handle(gpu);
+
     color_texture = gpu_create_texture_2d(device,
         (Uint32) width,
         (Uint32) height,
@@ -105,19 +107,21 @@ bool scene_init(SDL_GPUDevice *gpu_device, const int width, const int height) {
 }
 
 void scene_teardown(void) {
+    SDL_GPUDevice * device = gpu_device_handle(gpu);
     if (device) {
-        SDL_WaitForGPUIdle(device);
+        gpu_device_wait_idle(gpu);
         if (depth_texture) SDL_ReleaseGPUTexture(device, depth_texture);
         if (color_texture) SDL_ReleaseGPUTexture(device, color_texture);
     }
 
     color_texture = NULL;
     depth_texture = NULL;
-    device = NULL;
+    gpu = NULL;
     depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
 }
 
 bool scene_render(const FrameView *view) {
+    SDL_GPUDevice * device = gpu_device_handle(gpu);
     if (!device || !color_texture || !depth_texture || !view) {
         log_render_failure("Cannot render scene without initialized targets and a frame view", NULL);
         return false;
@@ -134,7 +138,7 @@ bool scene_render(const FrameView *view) {
     SDL_PushGPUFragmentUniformData(cmd, BC_UBO_CAMERA, &camera, sizeof(camera));
 
     Uint32 sprite_count = 0;
-    if (!sprite_pass_upload(device, cmd, &sprite_count)) {
+    if (!sprite_pass_upload(gpu, cmd, &sprite_count)) {
         log_render_failure("Failed to upload sprite instances", SDL_GetError());
         SDL_CancelGPUCommandBuffer(cmd);
         return false;

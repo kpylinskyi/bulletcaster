@@ -153,10 +153,6 @@ GpuDevice * video_internal_get_gpu(void) {
     return gpu;
 }
 
-SDL_GPUDevice *video_internal_get_device(void) {
-    return gpu_device_handle(gpu);
-}
-
 SDL_Renderer *video_internal_get_renderer(void) {
     return renderer;
 }

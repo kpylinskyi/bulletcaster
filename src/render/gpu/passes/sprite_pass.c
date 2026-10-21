@@ -23,7 +23,8 @@ static SDL_GPUTransferBuffer *instance_transfer = NULL;
 static SDL_GPUSampler *sampler = NULL;
 static int instance_capacity = 0;
 
-bool sprite_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
+bool sprite_pass_init(GpuDevice * gpu, const SDL_GPUTextureFormat depth_format) {
+    SDL_GPUDevice * device = gpu_device_handle(gpu);
     if (!device) return false;
 
     pipeline = passes_create_graphics_pipeline(device,
@@ -51,7 +52,7 @@ bool sprite_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_fo
         if (!sampler) {
             SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create sprite sampler: %s", SDL_GetError());
         }
-        sprite_pass_teardown(device);
+        sprite_pass_teardown(gpu);
         return false;
     }
 
@@ -68,7 +69,7 @@ bool sprite_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_fo
         });
         if (!instance_buffer || !instance_transfer) {
             SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create sprite instance buffers: %s", SDL_GetError());
-            sprite_pass_teardown(device);
+            sprite_pass_teardown(gpu);
             return false;
         }
     }
@@ -76,7 +77,8 @@ bool sprite_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_fo
     return true;
 }
 
-void sprite_pass_teardown(SDL_GPUDevice *device) {
+void sprite_pass_teardown(const GpuDevice * gpu) {
+    SDL_GPUDevice * device = gpu_device_handle(gpu);
     if (device) {
         if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
         if (instance_buffer) SDL_ReleaseGPUBuffer(device, instance_buffer);
@@ -90,7 +92,8 @@ void sprite_pass_teardown(SDL_GPUDevice *device) {
     instance_capacity = 0;
 }
 
-bool sprite_pass_upload(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd, Uint32 *instance_count) {
+bool sprite_pass_upload(const GpuDevice * gpu, SDL_GPUCommandBuffer *cmd, Uint32 *instance_count) {
+    SDL_GPUDevice *device = gpu_device_handle(gpu);
     if (!device || !cmd || !instance_count) return false;
     *instance_count = 0;
     if (instance_capacity <= 0) return true;

@@ -8,9 +8,10 @@
 #include <stdbool.h>
 #include <SDL3/SDL_gpu.h>
 
+#include "render/gpu/gpu_device.h"
 #include "render/gpu/shader.h"
 
-bool passes_init(SDL_GPUDevice *device, SDL_GPUTextureFormat depth_format);
+bool passes_init(GpuDevice * gpu, SDL_GPUTextureFormat depth_format);
 void passes_teardown(void);
 
 SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(

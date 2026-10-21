@@ -65,7 +65,8 @@ static bool upload_world_map(SDL_GPUDevice *device) {
     return true;
 }
 
-bool world_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
+bool world_pass_init(GpuDevice *gpu, const SDL_GPUTextureFormat depth_format) {
+    SDL_GPUDevice *device = gpu_device_handle(gpu);
     if (!device) return false;
 
     pipeline = passes_create_graphics_pipeline(device,
@@ -95,14 +96,15 @@ bool world_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_for
         if (!sampler) {
             SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create world sampler: %s", SDL_GetError());
         }
-        world_pass_teardown(device);
+        world_pass_teardown(gpu);
         return false;
     }
 
     return true;
 }
 
-void world_pass_teardown(SDL_GPUDevice *device) {
+void world_pass_teardown(GpuDevice *gpu) {
+    SDL_GPUDevice *device = gpu_device_handle(gpu);
     if (device) {
         if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
         if (map_texture) SDL_ReleaseGPUTexture(device, map_texture);

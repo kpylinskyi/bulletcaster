@@ -4,7 +4,6 @@
 
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
-#include "render/video_internal.h"
 
 #include <string.h>
 
@@ -23,6 +22,7 @@ _Static_assert((TILE_TEXTURE_HEIGHT & (TILE_TEXTURE_HEIGHT - 1)) == 0, "Tile hei
 _Static_assert(TILE_TEXTURE_WIDTH == BC_TILE_TEXTURE_SIZE, "Tile width must match world.frag TILE_SIZE");
 _Static_assert(TILE_TEXTURE_HEIGHT == BC_TILE_TEXTURE_SIZE, "Tile height must match world.frag TILE_SIZE");
 
+static GpuDevice *gpu = NULL;
 static SDL_GPUTexture *tile_array = NULL;
 static SDL_GPUTexture *sprite_array = NULL;
 
@@ -169,12 +169,14 @@ static SDL_GPUTexture *create_texture_array(SDL_GPUDevice *device, const Texture
     return texture;
 }
 
-bool texture_init(void) {
-    SDL_GPUDevice *device = video_internal_get_device();
+bool texture_init(GpuDevice * gpu_device) {
+    SDL_GPUDevice *device = gpu_device_handle(gpu_device);
     if (!device) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot load textures without a GPU device");
         return false;
     }
+
+    gpu = gpu_device;
 
     tile_array = create_texture_array(device, &(TextureArrayDesc) {
         .layer_width = TILE_TEXTURE_WIDTH,
@@ -206,7 +208,7 @@ bool texture_init(void) {
 }
 
 void texture_teardown(void) {
-    SDL_GPUDevice *device = video_internal_get_device();
+    SDL_GPUDevice *device = gpu_device_handle(gpu);
 
     if (device && tile_array)
         SDL_ReleaseGPUTexture(device, tile_array);
@@ -216,6 +218,7 @@ void texture_teardown(void) {
 
     tile_array = NULL;
     sprite_array = NULL;
+    gpu = NULL;
 
     memset(sprite_widths, 0, sizeof(sprite_widths));
     memset(sprite_heights, 0, sizeof(sprite_heights));

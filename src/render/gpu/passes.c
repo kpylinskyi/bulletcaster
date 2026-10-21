@@ -10,21 +10,21 @@
 #include "render/gpu/scene.h"
 #include "render/gpu/passes/world_pass.h"
 
-static SDL_GPUDevice *passes_device = NULL;
+static GpuDevice * gpu = NULL;
 
-bool passes_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
-    if (!device) {
+bool passes_init(GpuDevice * gpu_device, const SDL_GPUTextureFormat depth_format) {
+    if (!gpu_device) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize pipeline without a GPU device");
         return false;
     }
 
-    if (passes_device) {
+    if (gpu) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Render passes are already initialized");
         return false;
     }
 
-    passes_device = device;
-    if (!world_pass_init(device, depth_format) || !sprite_pass_init(device, depth_format)) {
+    gpu = gpu_device;
+    if (!world_pass_init(gpu, depth_format) || !sprite_pass_init(gpu, depth_format)) {
         passes_teardown();
         return false;
     }
@@ -33,11 +33,11 @@ bool passes_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format)
 }
 
 void passes_teardown(void) {
-    if (!passes_device) return;
+    if (!gpu) return;
 
-    sprite_pass_teardown(passes_device);
-    world_pass_teardown(passes_device);
-    passes_device = NULL;
+    sprite_pass_teardown(gpu);
+    world_pass_teardown(gpu);
+    gpu = NULL;
 }
 
 SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
