@@ -6,8 +6,8 @@
 
 #include <SDL3/SDL.h>
 
-#include "render/gpu/passes/passes_internal.h"
-#include "render/gpu/texture_internal.h"
+#include "render/gpu/passes.h"
+#include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
 #include "world/world.h"
 
@@ -67,7 +67,7 @@ static bool upload_world_map(SDL_GPUDevice *device) {
 bool world_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
     if (!device) return false;
 
-    pipeline = passes_internal_create_graphics_pipeline(device,
+    pipeline = passes_create_graphics_pipeline(device,
         "world.vert", (ShaderResources) {0},
         "world.frag", (ShaderResources) { .samplers = 2, .uniform_buffers = 1 },
         SDL_GPU_COMPAREOP_ALWAYS,
@@ -109,7 +109,7 @@ void world_pass_record(SDL_GPURenderPass *pass) {
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
     SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[]) {
         { .texture = map_texture, .sampler = sampler },
-        { .texture = texture_internal_get_tiles(), .sampler = sampler }
+        { .texture = texture_get_tiles(), .sampler = sampler }
     }, 2);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 }

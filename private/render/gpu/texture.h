@@ -6,6 +6,7 @@
 #define BULLETCASTER_TEXTURE_H
 
 #include <stdbool.h>
+#include <SDL3/SDL_gpu.h>
 
 #include "world/sprite.h"
 
@@ -19,5 +20,9 @@ void texture_teardown(void);
 
 int texture_get_sprite_width(SpriteTextureId id);
 int texture_get_sprite_height(SpriteTextureId id);
+
+// 2D array textures, one layer per TileTextureId / SpriteTextureId
+SDL_GPUTexture *texture_get_tiles(void);
+SDL_GPUTexture *texture_get_sprites(void);
 
 #endif //BULLETCASTER_TEXTURE_H

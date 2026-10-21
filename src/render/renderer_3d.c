@@ -7,9 +7,8 @@
 #include "render/video.h"
 #include "render/video_internal.h"
 #include "render/renderer_3d.h"
-#include "render/gpu/passes/passes.h"
+#include "render/gpu/passes.h"
 #include "render/gpu/scene.h"
-#include "render/gpu/scene_internal.h"
 #include "render/gpu/texture.h"
 
 bool renderer_3d_init(void) {
@@ -32,12 +31,12 @@ bool renderer_3d_init(void) {
         return false;
     }
 
-    if (!passes_init(device, scene_internal_get_depth_format())) {
+    if (!passes_init(device, scene_get_depth_format())) {
         renderer_3d_teardown();
         return false;
     }
 
-    if (!video_set_scene_texture(scene_internal_get_color_texture(), scene_width, scene_height)) {
+    if (!video_set_scene_texture(scene_get_color_texture(), scene_width, scene_height)) {
         renderer_3d_teardown();
         return false;
     }

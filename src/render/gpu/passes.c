@@ -2,8 +2,7 @@
 // Created by Kyrylo Pylinskyi on 28/08/2026.
 //
 
-#include "render/gpu/passes/passes.h"
-#include "render/gpu/passes/passes_internal.h"
+#include "render/gpu/passes.h"
 
 #include <SDL3/SDL.h>
 
@@ -41,7 +40,7 @@ void passes_teardown(void) {
     passes_device = NULL;
 }
 
-SDL_GPUGraphicsPipeline *passes_internal_create_graphics_pipeline(
+SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
     SDL_GPUDevice *device,
     const char *vertex_name, const ShaderResources vertex_resources,
     const char *fragment_name, const ShaderResources fragment_resources,

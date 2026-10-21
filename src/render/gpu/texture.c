@@ -4,7 +4,6 @@
 
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
-#include "render/gpu/texture_internal.h"
 #include "render/video_internal.h"
 
 #include <string.h>
@@ -220,11 +219,11 @@ void texture_teardown(void) {
     memset(sprite_heights, 0, sizeof(sprite_heights));
 }
 
-SDL_GPUTexture *texture_internal_get_tiles(void) {
+SDL_GPUTexture *texture_get_tiles(void) {
     return tile_array;
 }
 
-SDL_GPUTexture *texture_internal_get_sprites(void) {
+SDL_GPUTexture *texture_get_sprites(void) {
     return sprite_array;
 }
 

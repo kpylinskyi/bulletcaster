@@ -3,7 +3,6 @@
 //
 
 #include "render/gpu/scene.h"
-#include "render/gpu/scene_internal.h"
 #include "render/gpu/passes/sprite_pass.h"
 #include "render/gpu/passes/world_pass.h"
 #include "render/uniforms/camera_uniforms.h"
@@ -182,10 +181,10 @@ bool scene_render(const FrameView *view) {
     return true;
 }
 
-SDL_GPUTexture *scene_internal_get_color_texture(void) {
+SDL_GPUTexture *scene_get_color_texture(void) {
     return color_texture;
 }
 
-SDL_GPUTextureFormat scene_internal_get_depth_format(void) {
+SDL_GPUTextureFormat scene_get_depth_format(void) {
     return depth_format;
 }

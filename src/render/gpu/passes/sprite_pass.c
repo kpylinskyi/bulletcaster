@@ -6,9 +6,8 @@
 
 #include <SDL3/SDL.h>
 
-#include "render/gpu/passes/passes_internal.h"
+#include "render/gpu/passes.h"
 #include "render/gpu/texture.h"
-#include "render/gpu/texture_internal.h"
 #include "render/gpu/gpu.h"
 #include "world/sprite.h"
 #include "world/tile.h"
@@ -28,7 +27,7 @@ static int instance_capacity = 0;
 bool sprite_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_format) {
     if (!device) return false;
 
-    pipeline = passes_internal_create_graphics_pipeline(device,
+    pipeline = passes_create_graphics_pipeline(device,
         "sprite.vert", (ShaderResources) { .storage_buffers = 1, .uniform_buffers = 1 },
         "sprite.frag", (ShaderResources) { .samplers = 1 },
         SDL_GPU_COMPAREOP_LESS,
@@ -134,7 +133,7 @@ void sprite_pass_record(SDL_GPURenderPass *pass, const Uint32 instance_count) {
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
     SDL_BindGPUVertexStorageBuffers(pass, 0, &instance_buffer, 1);
     SDL_BindGPUFragmentSamplers(pass, 0, &(SDL_GPUTextureSamplerBinding) {
-        .texture = texture_internal_get_sprites(),
+        .texture = texture_get_sprites(),
         .sampler = sampler
     }, 1);
     SDL_DrawGPUPrimitives(pass, 6, instance_count, 0, 0);

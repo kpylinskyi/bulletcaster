@@ -1,4 +1,4 @@
-#include "render/gpu/shader_internal.h"
+#include "render/gpu/shader.h"
 
 #include <SDL3/SDL.h>
 
