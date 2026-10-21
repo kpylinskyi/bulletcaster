@@ -13,10 +13,7 @@
 #include "world/tile.h"
 #include "world/world.h"
 
-typedef struct {
-    float world[4];
-    float texture[4];
-} SpriteInstance;
+
 
 static SDL_GPUGraphicsPipeline *pipeline = NULL;
 static SDL_GPUBuffer *instance_buffer = NULL;
