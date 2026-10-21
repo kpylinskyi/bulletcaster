@@ -47,8 +47,8 @@ SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
     const SDL_GPUCompareOp depth_compare,
     const SDL_GPUTextureFormat depth_format
 ) {
-    SDL_GPUShader *vertex = shader_internal_load(device, vertex_name, vertex_resources);
-    SDL_GPUShader *fragment = shader_internal_load(device, fragment_name, fragment_resources);
+    SDL_GPUShader *vertex = shader_load(device, vertex_name, vertex_resources);
+    SDL_GPUShader *fragment = shader_load(device, fragment_name, fragment_resources);
     SDL_GPUGraphicsPipeline *pipeline = NULL;
 
     if (vertex && fragment) {
