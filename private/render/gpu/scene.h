@@ -19,6 +19,5 @@ void scene_teardown(void);
 bool scene_render(const FrameView *view);
 
 SDL_GPUTexture *scene_get_color_texture(void);
-SDL_GPUTextureFormat scene_get_depth_format(void);
 
 #endif //BULLETCASTER_SCENE_H

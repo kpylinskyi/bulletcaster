@@ -65,7 +65,7 @@ static bool upload_world_map(SDL_GPUDevice *device) {
     return true;
 }
 
-bool world_pass_init(GpuDevice *gpu, const SDL_GPUTextureFormat depth_format) {
+bool world_pass_init(GpuDevice *gpu) {
     SDL_GPUDevice *device = gpu_device_handle(gpu);
     if (!device) return false;
 
@@ -81,7 +81,7 @@ bool world_pass_init(GpuDevice *gpu, const SDL_GPUTextureFormat depth_format) {
             .uniform_buffers = BC_WORLD_FS_UNIFORM_BUFFERS
         },
         SDL_GPU_COMPAREOP_ALWAYS,
-        depth_format);
+        gpu_device_depth_format(gpu));
 
     sampler = SDL_CreateGPUSampler(device, &(SDL_GPUSamplerCreateInfo) {
         .min_filter = SDL_GPU_FILTER_NEAREST,

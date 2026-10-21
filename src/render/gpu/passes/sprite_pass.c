@@ -23,7 +23,7 @@ static SDL_GPUTransferBuffer *instance_transfer = NULL;
 static SDL_GPUSampler *sampler = NULL;
 static int instance_capacity = 0;
 
-bool sprite_pass_init(GpuDevice * gpu, const SDL_GPUTextureFormat depth_format) {
+bool sprite_pass_init(const GpuDevice * gpu) {
     SDL_GPUDevice * device = gpu_device_handle(gpu);
     if (!device) return false;
 
@@ -39,7 +39,7 @@ bool sprite_pass_init(GpuDevice * gpu, const SDL_GPUTextureFormat depth_format) 
             .uniform_buffers = BC_SPRITE_FS_UNIFORM_BUFFERS
         },
         SDL_GPU_COMPAREOP_LESS,
-        depth_format);
+        gpu_device_depth_format(gpu));
     sampler = SDL_CreateGPUSampler(device, &(SDL_GPUSamplerCreateInfo) {
         .min_filter = SDL_GPU_FILTER_NEAREST,
         .mag_filter = SDL_GPU_FILTER_NEAREST,

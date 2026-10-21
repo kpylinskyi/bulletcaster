@@ -18,8 +18,6 @@ SDL_GPUTexture *gpu_create_texture_2d(
     SDL_GPUTextureUsageFlags usage
 );
 
-SDL_GPUTextureFormat gpu_pick_depth_format(SDL_GPUDevice *device);
-
 bool gpu_upload_buffer(
     SDL_GPUCommandBuffer *cmd,
     SDL_GPUTransferBuffer *transfer,

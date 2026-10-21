@@ -20,7 +20,6 @@ static const TileTextureId raycast_floor_tile = TILE_ROCK_DARK;
 static GpuDevice * gpu = NULL;
 static SDL_GPUTexture *color_texture = NULL;
 static SDL_GPUTexture *depth_texture = NULL;
-static SDL_GPUTextureFormat depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
 
 static bool render_failed = false;
 
@@ -86,16 +85,10 @@ bool scene_init(GpuDevice * gpu_device, const int width, const int height) {
         return false;
     }
 
-    depth_format = gpu_pick_depth_format(device);
-    if (depth_format == SDL_GPU_TEXTUREFORMAT_INVALID) {
-        scene_teardown();
-        return false;
-    }
-
     depth_texture = gpu_create_texture_2d(device,
         (Uint32) width,
         (Uint32) height,
-        depth_format,
+        gpu_device_depth_format(gpu),
         SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET);
     if (!depth_texture) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene depth target: %s", SDL_GetError());
@@ -116,7 +109,6 @@ void scene_teardown(void) {
     color_texture = NULL;
     depth_texture = NULL;
     gpu = NULL;
-    depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
 }
 
 bool scene_render(const FrameView *view) {
@@ -179,8 +171,4 @@ bool scene_render(const FrameView *view) {
 
 SDL_GPUTexture *scene_get_color_texture(void) {
     return color_texture;
-}
-
-SDL_GPUTextureFormat scene_get_depth_format(void) {
-    return depth_format;
 }

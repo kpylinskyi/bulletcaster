@@ -37,6 +37,7 @@ static const GpuShaderTarget gpu_shader_target = {
 struct GpuDevice {
     SDL_GPUDevice * device;
     GpuShaderTarget shader;
+    SDL_GPUTextureFormat depth_format;
     char * shader_dir;
 };
 
@@ -51,6 +52,22 @@ static void gpu_log_device_info(SDL_GPUDevice * device) {
     } else {
         SDL_Log("GPU: %s (%s)", name, driver);
     }
+}
+
+static SDL_GPUTextureFormat gpu_pick_depth_format(SDL_GPUDevice * device) {
+    static const SDL_GPUTextureFormat candidates[] = {
+        SDL_GPU_TEXTUREFORMAT_D32_FLOAT,   // all backends
+        SDL_GPU_TEXTUREFORMAT_D24_UNORM,   // not on Apple Silicon
+        SDL_GPU_TEXTUREFORMAT_D16_UNORM    // universal fallback
+    };
+
+    for (size_t i = 0; i < SDL_arraysize(candidates); ++i) {
+        if (SDL_GPUTextureSupportsFormat(device, candidates[i], SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)) {
+            return candidates[i];
+        }
+    }
+
+    return SDL_GPU_TEXTUREFORMAT_INVALID;
 }
 
 GpuDevice * gpu_device_create(const GpuDeviceDesc * desc) {
@@ -75,6 +92,14 @@ GpuDevice * gpu_device_create(const GpuDeviceDesc * desc) {
     gpu->device = SDL_CreateGPUDevice(gpu->shader.format, debug, NULL);
     if (!gpu->device) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create GPU device: %s", SDL_GetError());
+        gpu_device_destroy(gpu);
+        return NULL;
+    }
+
+    // needs a live device: format support is a per-device query
+    gpu->depth_format = gpu_pick_depth_format(gpu->device);
+    if (gpu->depth_format == SDL_GPU_TEXTUREFORMAT_INVALID) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GPU device has no usable depth format");
         gpu_device_destroy(gpu);
         return NULL;
     }
@@ -107,6 +132,10 @@ SDL_GPUDevice * gpu_device_handle(const GpuDevice * gpu) {
 
 SDL_GPUShaderFormat gpu_device_shader_format(const GpuDevice * gpu) {
     return gpu ? gpu->shader.format : SDL_GPU_SHADERFORMAT_INVALID;
+}
+
+SDL_GPUTextureFormat gpu_device_depth_format(const GpuDevice * gpu) {
+    return gpu ? gpu->depth_format : SDL_GPU_TEXTUREFORMAT_INVALID;
 }
 
 const char * gpu_device_shader_extension(const GpuDevice * gpu) {

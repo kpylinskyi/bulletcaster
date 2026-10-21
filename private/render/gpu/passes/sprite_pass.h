@@ -10,7 +10,7 @@
 
 #include "render/gpu/gpu_device.h"
 
-bool sprite_pass_init(GpuDevice * gpu, SDL_GPUTextureFormat depth_format);
+bool sprite_pass_init(const GpuDevice * gpu);
 void sprite_pass_teardown(const GpuDevice * gpu);
 bool sprite_pass_upload(const GpuDevice * gpu, SDL_GPUCommandBuffer *cmd, Uint32 *instance_count);
 void sprite_pass_record(SDL_GPURenderPass *pass, Uint32 instance_count);

@@ -11,7 +11,7 @@
 #include "render/gpu/gpu_device.h"
 #include "render/gpu/shader.h"
 
-bool passes_init(GpuDevice * gpu, SDL_GPUTextureFormat depth_format);
+bool passes_init(GpuDevice * gpu);
 void passes_teardown(void);
 
 SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(

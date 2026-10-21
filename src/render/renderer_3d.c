@@ -31,7 +31,7 @@ bool renderer_3d_init(void) {
         return false;
     }
 
-    if (!passes_init(gpu, scene_get_depth_format())) {
+    if (!passes_init(gpu)) {
         renderer_3d_teardown();
         return false;
     }

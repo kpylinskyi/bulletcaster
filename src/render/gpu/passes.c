@@ -12,7 +12,7 @@
 
 static GpuDevice * gpu = NULL;
 
-bool passes_init(GpuDevice * gpu_device, const SDL_GPUTextureFormat depth_format) {
+bool passes_init(GpuDevice * gpu_device) {
     if (!gpu_device) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize pipeline without a GPU device");
         return false;
@@ -24,7 +24,7 @@ bool passes_init(GpuDevice * gpu_device, const SDL_GPUTextureFormat depth_format
     }
 
     gpu = gpu_device;
-    if (!world_pass_init(gpu, depth_format) || !sprite_pass_init(gpu, depth_format)) {
+    if (!world_pass_init(gpu) || !sprite_pass_init(gpu)) {
         passes_teardown();
         return false;
     }
