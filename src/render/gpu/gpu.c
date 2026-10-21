@@ -79,7 +79,7 @@ SDL_GPUTextureFormat gpu_pick_depth_format(SDL_GPUDevice *device) {
     return SDL_GPU_TEXTUREFORMAT_INVALID;
 }
 
-SDL_GPUCopyPass *gpu_begin_copy_pass(SDL_GPUCommandBuffer *cmd) {
+static SDL_GPUCopyPass *gpu_begin_copy_pass(SDL_GPUCommandBuffer *cmd) {
     if (!cmd) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot begin a GPU copy pass without a command buffer");
         return NULL;
@@ -92,7 +92,7 @@ SDL_GPUCopyPass *gpu_begin_copy_pass(SDL_GPUCommandBuffer *cmd) {
     return copy;
 }
 
-void gpu_end_copy_pass(SDL_GPUCopyPass *copy) {
+static void gpu_end_copy_pass(SDL_GPUCopyPass *copy) {
     if (!copy) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot end a missing GPU copy pass");
         return;
