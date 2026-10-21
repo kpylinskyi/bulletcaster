@@ -11,7 +11,7 @@
 #include "render/gpu/gpu_device.h"
 
 bool world_pass_init(GpuDevice *gpu);
-void world_pass_teardown(GpuDevice *gpu);
+void world_pass_teardown(const GpuDevice *gpu);
 void world_pass_record(SDL_GPURenderPass *pass);
 
 #endif //BULLETCASTER_WORLD_PASS_H

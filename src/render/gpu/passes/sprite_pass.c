@@ -10,12 +10,11 @@
 #include "render/gpu/passes.h"
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
+#include "render/gpu/gpu_resources.h"
 #include "render/gpu_types.h"
 #include "world/sprite.h"
 #include "world/tile.h"
 #include "world/world.h"
-
-
 
 static SDL_GPUGraphicsPipeline *pipeline = NULL;
 static SDL_GPUBuffer *instance_buffer = NULL;
@@ -68,15 +67,9 @@ bool sprite_pass_init(const GpuDevice * gpu) {
 }
 
 void sprite_pass_teardown(const GpuDevice * gpu) {
-    SDL_GPUDevice * device = gpu_device_handle(gpu);
-    if (device) {
-        if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
-        if (instance_buffer) SDL_ReleaseGPUBuffer(device, instance_buffer);
-        if (instance_transfer) SDL_ReleaseGPUTransferBuffer(device, instance_transfer);
-    }
-    pipeline = NULL;
-    instance_buffer = NULL;
-    instance_transfer = NULL;
+    gpu_pipeline_release(gpu, &pipeline);
+    gpu_buffer_release(gpu, &instance_buffer);
+    gpu_transfer_buffer_release(gpu, &instance_transfer);
     sampler = NULL;
     instance_capacity = 0;
 }

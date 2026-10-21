@@ -10,13 +10,16 @@
 #include "render/gpu/passes.h"
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
+#include "render/gpu/gpu_resources.h"
 #include "world/world.h"
 
 static SDL_GPUGraphicsPipeline *pipeline = NULL;
 static SDL_GPUTexture *map_texture = NULL;
 static SDL_GPUSampler *sampler = NULL;
 
-static bool upload_world_map(SDL_GPUDevice *device) {
+static bool upload_world_map(const GpuDevice *gpu) {
+    SDL_GPUDevice *device = gpu_device_handle(gpu);
+
     map_texture = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
         .type = SDL_GPU_TEXTURETYPE_2D,
         .format = SDL_GPU_TEXTUREFORMAT_R8_UNORM,
@@ -43,7 +46,7 @@ static bool upload_world_map(SDL_GPUDevice *device) {
 
     Uint8 *cells = gpu_map_transfer_buffer(device, transfer, false);
     if (!cells) {
-        SDL_ReleaseGPUTransferBuffer(device, transfer);
+        gpu_transfer_buffer_release(gpu, &transfer);
         return false;
     }
 
@@ -55,14 +58,11 @@ static bool upload_world_map(SDL_GPUDevice *device) {
 
     gpu_unmap_transfer_buffer(device, transfer);
 
-    if (!gpu_upload_texture_layers(
-        device, transfer, map_texture, MAP_W * MAP_H, 1, MAP_W, MAP_H, false)) {
-        SDL_ReleaseGPUTransferBuffer(device, transfer);
-        return false;
-    }
+    const bool uploaded = gpu_upload_texture_layers(
+        device, transfer, map_texture, MAP_W * MAP_H, 1, MAP_W, MAP_H, false);
 
-    SDL_ReleaseGPUTransferBuffer(device, transfer);
-    return true;
+    gpu_transfer_buffer_release(gpu, &transfer);
+    return uploaded;
 }
 
 bool world_pass_init(GpuDevice *gpu) {
@@ -85,7 +85,7 @@ bool world_pass_init(GpuDevice *gpu) {
 
     sampler = gpu_device_sampler(gpu, GPU_SAMPLER_POINT_CLAMP);
 
-    if (!pipeline || !sampler || !upload_world_map(device)) {
+    if (!pipeline || !sampler || !upload_world_map(gpu)) {
         world_pass_teardown(gpu);
         return false;
     }
@@ -93,15 +93,9 @@ bool world_pass_init(GpuDevice *gpu) {
     return true;
 }
 
-void world_pass_teardown(GpuDevice *gpu) {
-    SDL_GPUDevice *device = gpu_device_handle(gpu);
-    if (device) {
-        if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
-        if (map_texture) SDL_ReleaseGPUTexture(device, map_texture);
-    }
-
-    pipeline = NULL;
-    map_texture = NULL;
+void world_pass_teardown(const GpuDevice *gpu) {
+    gpu_pipeline_release(gpu, &pipeline);
+    gpu_texture_release(gpu, &map_texture);
     sampler = NULL;
 }
 

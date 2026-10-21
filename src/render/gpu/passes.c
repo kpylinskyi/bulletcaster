@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "render/gpu/gpu_resources.h"
 #include "render/gpu/passes/sprite_pass.h"
 #include "render/gpu/scene.h"
 #include "render/gpu/passes/world_pass.h"
@@ -87,7 +88,7 @@ SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
         }
     }
 
-    if (vertex) SDL_ReleaseGPUShader(device, vertex);
-    if (fragment) SDL_ReleaseGPUShader(device, fragment);
+    gpu_shader_release(gpu_device, &vertex);
+    gpu_shader_release(gpu_device, &fragment);
     return pipeline;
 }

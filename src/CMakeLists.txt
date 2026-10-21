@@ -17,6 +17,7 @@ target_sources(BulletCaster PRIVATE
         render/renderer_2d.c
         render/renderer_3d.c
         render/gpu/gpu_device.c
+        render/gpu/gpu_resources.c
         render/gpu/passes.c
         render/gpu/scene.c
         render/gpu/shader.c

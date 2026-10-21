@@ -5,6 +5,7 @@
 #include "render/gpu/scene.h"
 #include "bindings.h"
 #include "render/gpu/gpu.h"
+#include "render/gpu/gpu_resources.h"
 #include "render/gpu/passes/sprite_pass.h"
 #include "render/gpu/passes/world_pass.h"
 #include "render/gpu_types.h"
@@ -100,14 +101,8 @@ bool scene_init(GpuDevice * gpu_device, const int width, const int height) {
 }
 
 void scene_teardown(void) {
-    SDL_GPUDevice * device = gpu_device_handle(gpu);
-    if (device) {
-        if (depth_texture) SDL_ReleaseGPUTexture(device, depth_texture);
-        if (color_texture) SDL_ReleaseGPUTexture(device, color_texture);
-    }
-
-    color_texture = NULL;
-    depth_texture = NULL;
+    gpu_texture_release(gpu, &depth_texture);
+    gpu_texture_release(gpu, &color_texture);
     gpu = NULL;
 }
 

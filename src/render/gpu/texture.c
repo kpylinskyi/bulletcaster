@@ -4,6 +4,7 @@
 
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
+#include "render/gpu/gpu_resources.h"
 
 #include <string.h>
 
@@ -89,7 +90,8 @@ static void fill_missing(Uint8 *layer, const int width, const int height) {
     }
 }
 
-static SDL_GPUTexture *create_texture_array(SDL_GPUDevice *device, const TextureArrayDesc *desc) {
+static SDL_GPUTexture *create_texture_array(const GpuDevice *gpu_device, const TextureArrayDesc *desc) {
+    SDL_GPUDevice *device = gpu_device_handle(gpu_device);
     const Uint32 layer_size = (Uint32) desc->layer_width * (Uint32) desc->layer_height * 4u;
 
     SDL_GPUTexture *texture = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
@@ -112,7 +114,7 @@ static SDL_GPUTexture *create_texture_array(SDL_GPUDevice *device, const Texture
     });
     if (!transfer) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create texture transfer buffer: %s", SDL_GetError());
-        SDL_ReleaseGPUTexture(device, texture);
+        gpu_texture_release(gpu_device, &texture);
         return NULL;
     }
 
@@ -152,18 +154,11 @@ static SDL_GPUTexture *create_texture_array(SDL_GPUDevice *device, const Texture
         ok = gpu_upload_texture_layers(
             device, transfer, texture, layer_size, (Uint32) desc->layer_count,
             (Uint32) desc->layer_width, (Uint32) desc->layer_height, false);
-        if (!ok) {
-            SDL_ReleaseGPUTransferBuffer(device, transfer);
-            SDL_ReleaseGPUTexture(device, texture);
-            return NULL;
-        }
     }
 
-    SDL_ReleaseGPUTransferBuffer(device, transfer);
-
+    gpu_transfer_buffer_release(gpu_device, &transfer);
     if (!ok) {
-        SDL_ReleaseGPUTexture(device, texture);
-        return NULL;
+        gpu_texture_release(gpu_device, &texture);   // sets texture to NULL
     }
 
     return texture;
@@ -178,7 +173,7 @@ bool texture_init(GpuDevice * gpu_device) {
 
     gpu = gpu_device;
 
-    tile_array = create_texture_array(device, &(TextureArrayDesc) {
+    tile_array = create_texture_array(gpu, &(TextureArrayDesc) {
         .layer_width = TILE_TEXTURE_WIDTH,
         .layer_height = TILE_TEXTURE_HEIGHT,
         .layer_count = TILE_COUNT,
@@ -187,7 +182,7 @@ bool texture_init(GpuDevice * gpu_device) {
         .fixed_size = true
     });
 
-    sprite_array = create_texture_array(device, &(TextureArrayDesc) {
+    sprite_array = create_texture_array(gpu, &(TextureArrayDesc) {
         .layer_width = SPRITE_TEXTURE_MAX_WIDTH,
         .layer_height = SPRITE_TEXTURE_MAX_HEIGHT,
         .layer_count = SPRITE_COUNT,
@@ -208,16 +203,8 @@ bool texture_init(GpuDevice * gpu_device) {
 }
 
 void texture_teardown(void) {
-    SDL_GPUDevice *device = gpu_device_handle(gpu);
-
-    if (device && tile_array)
-        SDL_ReleaseGPUTexture(device, tile_array);
-
-    if (device && sprite_array)
-        SDL_ReleaseGPUTexture(device, sprite_array);
-
-    tile_array = NULL;
-    sprite_array = NULL;
+    gpu_texture_release(gpu, &tile_array);
+    gpu_texture_release(gpu, &sprite_array);
     gpu = NULL;
 
     memset(sprite_widths, 0, sizeof(sprite_widths));
