@@ -21,9 +21,17 @@ typedef struct GpuShaderTarget {
 } GpuShaderTarget;
 
 #ifdef GAME_SHADER_FORMAT_MSL
-static const GpuShaderTarget gpu_shader_target = { SDL_GPU_SHADERFORMAT_MSL, "msl", "main0" };
+static const GpuShaderTarget gpu_shader_target = {
+    .format = SDL_GPU_SHADERFORMAT_MSL,
+    .extension = "msl",
+    .entrypoint = "main0"
+};
 #else
-static const GpuShaderTarget gpu_shader_target = { SDL_GPU_SHADERFORMAT_SPIRV, "spv", "main" };
+static const GpuShaderTarget gpu_shader_target = {
+    .format = SDL_GPU_SHADERFORMAT_SPIRV,
+    .extension = "spv",
+    .entrypoint = "main"
+};
 #endif
 
 struct GpuDevice {
