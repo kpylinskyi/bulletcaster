@@ -32,4 +32,5 @@ target_sources(BulletCaster PRIVATE
 target_include_directories(BulletCaster PRIVATE
         ${PROJECT_SOURCE_DIR}/include
         ${PROJECT_SOURCE_DIR}/private
+        ${PROJECT_SOURCE_DIR}/shaders/shared
 )
