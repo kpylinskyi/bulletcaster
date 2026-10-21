@@ -40,6 +40,7 @@ typedef struct {
     bool fixed_size;
     int *widths;
     int *heights;
+    const char *debug_name;
 } TextureArrayDesc;
 
 static const char *tile_path(const int id) {
@@ -94,19 +95,16 @@ static SDL_GPUTexture *create_texture_array(const GpuDevice *gpu_device, const T
     SDL_GPUDevice *device = gpu_device_handle(gpu_device);
     const Uint32 layer_size = (Uint32) desc->layer_width * (Uint32) desc->layer_height * 4u;
 
-    SDL_GPUTexture *texture = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
+    SDL_GPUTexture *texture = gpu_texture_create(gpu_device, &(GpuTextureDesc) {
         .type = SDL_GPU_TEXTURETYPE_2D_ARRAY,
         .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
         .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
         .width = (Uint32) desc->layer_width,
         .height = (Uint32) desc->layer_height,
-        .layer_count_or_depth = (Uint32) desc->layer_count,
-        .num_levels = 1
+        .layers = (Uint32) desc->layer_count,
+        .debug_name = desc->debug_name
     });
-    if (!texture) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create texture array: %s", SDL_GetError());
-        return NULL;
-    }
+    if (!texture) return NULL;
 
     SDL_GPUTransferBuffer *transfer = SDL_CreateGPUTransferBuffer(device, &(SDL_GPUTransferBufferCreateInfo) {
         .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
@@ -179,7 +177,8 @@ bool texture_init(GpuDevice * gpu_device) {
         .layer_count = TILE_COUNT,
         .first_id = TILE_NONE + 1,
         .asset_path = tile_path,
-        .fixed_size = true
+        .fixed_size = true,
+        .debug_name = "tile array"
     });
 
     sprite_array = create_texture_array(gpu, &(TextureArrayDesc) {
@@ -190,7 +189,8 @@ bool texture_init(GpuDevice * gpu_device) {
         .asset_path = sprite_path,
         .fixed_size = false,
         .widths = sprite_widths,
-        .heights = sprite_heights
+        .heights = sprite_heights,
+        .debug_name = "sprite array"
     });
 
     if (!tile_array || !sprite_array) {

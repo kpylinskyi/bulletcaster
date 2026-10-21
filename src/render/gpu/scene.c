@@ -73,26 +73,22 @@ bool scene_init(GpuDevice * gpu_device, const int width, const int height) {
     }
 
     gpu = gpu_device;
-    SDL_GPUDevice * device = gpu_device_handle(gpu);
 
-    color_texture = gpu_create_texture_2d(device,
-        (Uint32) width,
-        (Uint32) height,
-        SCENE_COLOR_FORMAT,
-        SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
-    if (!color_texture) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene color target: %s", SDL_GetError());
-        scene_teardown();
-        return false;
-    }
-
-    depth_texture = gpu_create_texture_2d(device,
-        (Uint32) width,
-        (Uint32) height,
-        gpu_device_depth_format(gpu),
-        SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET);
-    if (!depth_texture) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene depth target: %s", SDL_GetError());
+    color_texture = gpu_texture_create(gpu, &(GpuTextureDesc) {
+        .format = SCENE_COLOR_FORMAT,
+        .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
+        .width = (Uint32) width,
+        .height = (Uint32) height,
+        .debug_name = "scene color"
+    });
+    depth_texture = gpu_texture_create(gpu, &(GpuTextureDesc) {
+        .format = gpu_device_depth_format(gpu),
+        .usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
+        .width = (Uint32) width,
+        .height = (Uint32) height,
+        .debug_name = "scene depth"
+    });
+    if (!color_texture || !depth_texture) {
         scene_teardown();
         return false;
     }
@@ -124,11 +120,16 @@ bool scene_render(const FrameView *view) {
     SDL_PushGPUFragmentUniformData(cmd, BC_UBO_CAMERA, &camera, sizeof(camera));
 
     Uint32 sprite_count = 0;
-    if (!sprite_pass_upload(gpu, cmd, &sprite_count)) {
+    gpu_debug_group_push(cmd, "sprite upload");
+    const bool uploaded = sprite_pass_upload(gpu, cmd, &sprite_count);
+    gpu_debug_group_pop(cmd);
+    if (!uploaded) {
         log_render_failure("Failed to upload sprite instances", SDL_GetError());
         SDL_CancelGPUCommandBuffer(cmd);
         return false;
     }
+
+    gpu_debug_group_push(cmd, "scene");
 
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd,
         &(SDL_GPUColorTargetInfo) {
@@ -146,14 +147,22 @@ bool scene_render(const FrameView *view) {
             .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE
         });
     if (!pass) {
+        gpu_debug_group_pop(cmd);
         log_render_failure("Failed to begin scene render pass", SDL_GetError());
         SDL_CancelGPUCommandBuffer(cmd);
         return false;
     }
 
+    gpu_debug_group_push(cmd, "world");
     world_pass_record(pass);
+    gpu_debug_group_pop(cmd);
+
+    gpu_debug_group_push(cmd, "sprites");
     sprite_pass_record(pass, sprite_count);
+    gpu_debug_group_pop(cmd);
+
     SDL_EndGPURenderPass(pass);
+    gpu_debug_group_pop(cmd);
 
     if (!SDL_SubmitGPUCommandBuffer(cmd)) {
         log_render_failure("Failed to submit scene command buffer", SDL_GetError());

@@ -29,29 +29,6 @@ void gpu_unmap_transfer_buffer(SDL_GPUDevice *device, SDL_GPUTransferBuffer *tra
     SDL_UnmapGPUTransferBuffer(device, transfer);
 }
 
-SDL_GPUTexture *gpu_create_texture_2d(
-    SDL_GPUDevice *device,
-    const Uint32 width,
-    const Uint32 height,
-    const SDL_GPUTextureFormat format,
-    const SDL_GPUTextureUsageFlags usage
-) {
-    if (!device || width == 0 || height == 0) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot create a 2D GPU texture with invalid device or dimensions");
-        return NULL;
-    }
-
-    return SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
-        .type = SDL_GPU_TEXTURETYPE_2D,
-        .format = format,
-        .usage = usage,
-        .width = width,
-        .height = height,
-        .layer_count_or_depth = 1,
-        .num_levels = 1
-    });
-}
-
 static SDL_GPUCopyPass *gpu_begin_copy_pass(SDL_GPUCommandBuffer *cmd) {
     if (!cmd) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot begin a GPU copy pass without a command buffer");

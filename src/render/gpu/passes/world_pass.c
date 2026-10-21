@@ -20,20 +20,14 @@ static SDL_GPUSampler *sampler = NULL;
 static bool upload_world_map(const GpuDevice *gpu) {
     SDL_GPUDevice *device = gpu_device_handle(gpu);
 
-    map_texture = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
-        .type = SDL_GPU_TEXTURETYPE_2D,
+    map_texture = gpu_texture_create(gpu, &(GpuTextureDesc) {
         .format = SDL_GPU_TEXTUREFORMAT_R8_UNORM,
         .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
         .width = MAP_W,
         .height = MAP_H,
-        .layer_count_or_depth = 1,
-        .num_levels = 1
+        .debug_name = "world map"
     });
-
-    if (!map_texture) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create map texture: %s", SDL_GetError());
-        return false;
-    }
+    if (!map_texture) return false;
 
     SDL_GPUTransferBuffer *transfer = SDL_CreateGPUTransferBuffer(device, &(SDL_GPUTransferBufferCreateInfo) {
         .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,

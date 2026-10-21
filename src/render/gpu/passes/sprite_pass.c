@@ -48,16 +48,19 @@ bool sprite_pass_init(const GpuDevice * gpu) {
     instance_capacity = world_get_sprites_count();
     if (instance_capacity > 0) {
         const Uint32 size = (Uint32) instance_capacity * (Uint32) sizeof(SpriteInstance);
-        instance_buffer = SDL_CreateGPUBuffer(device, &(SDL_GPUBufferCreateInfo) {
+        instance_buffer = gpu_buffer_create(gpu, &(GpuBufferDesc) {
             .usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ,
-            .size = size
+            .size = size,
+            .debug_name = "sprite instances"
         });
         instance_transfer = SDL_CreateGPUTransferBuffer(device, &(SDL_GPUTransferBufferCreateInfo) {
             .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
             .size = size
         });
+        if (!instance_transfer) {
+            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create sprite instance transfer buffer: %s", SDL_GetError());
+        }
         if (!instance_buffer || !instance_transfer) {
-            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create sprite instance buffers: %s", SDL_GetError());
             sprite_pass_teardown(gpu);
             return false;
         }
