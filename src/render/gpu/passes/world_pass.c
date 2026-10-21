@@ -83,19 +83,9 @@ bool world_pass_init(GpuDevice *gpu) {
         SDL_GPU_COMPAREOP_ALWAYS,
         gpu_device_depth_format(gpu));
 
-    sampler = SDL_CreateGPUSampler(device, &(SDL_GPUSamplerCreateInfo) {
-        .min_filter = SDL_GPU_FILTER_NEAREST,
-        .mag_filter = SDL_GPU_FILTER_NEAREST,
-        .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
-        .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
-        .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
-        .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
-    });
+    sampler = gpu_device_sampler(gpu, GPU_SAMPLER_POINT_CLAMP);
 
     if (!pipeline || !sampler || !upload_world_map(device)) {
-        if (!sampler) {
-            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create world sampler: %s", SDL_GetError());
-        }
         world_pass_teardown(gpu);
         return false;
     }
@@ -108,7 +98,6 @@ void world_pass_teardown(GpuDevice *gpu) {
     if (device) {
         if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
         if (map_texture) SDL_ReleaseGPUTexture(device, map_texture);
-        if (sampler) SDL_ReleaseGPUSampler(device, sampler);
     }
 
     pipeline = NULL;

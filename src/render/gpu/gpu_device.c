@@ -38,6 +38,7 @@ struct GpuDevice {
     SDL_GPUDevice * device;
     GpuShaderTarget shader;
     SDL_GPUTextureFormat depth_format;
+    SDL_GPUSampler * samplers[GPU_SAMPLER_COUNT];
     char * shader_dir;
 };
 
@@ -68,6 +69,38 @@ static SDL_GPUTextureFormat gpu_pick_depth_format(SDL_GPUDevice * device) {
     }
 
     return SDL_GPU_TEXTUREFORMAT_INVALID;
+}
+
+// one entry per GpuSamplerKind; designated indices keep the table in enum order
+static const SDL_GPUSamplerCreateInfo gpu_sampler_infos[GPU_SAMPLER_COUNT] = {
+    [GPU_SAMPLER_POINT_CLAMP] = {
+        .min_filter = SDL_GPU_FILTER_NEAREST,
+        .mag_filter = SDL_GPU_FILTER_NEAREST,
+        .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+        .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+        .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+        .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
+    }
+};
+
+static bool gpu_init_samplers(GpuDevice * gpu) {
+    for (int kind = 0; kind < GPU_SAMPLER_COUNT; ++kind) {
+        gpu->samplers[kind] = SDL_CreateGPUSampler(gpu->device, &gpu_sampler_infos[kind]);
+        if (!gpu->samplers[kind]) {
+            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create sampler %d: %s", kind, SDL_GetError());
+            return false;
+        }
+    }
+    return true;
+}
+
+static void gpu_release_samplers(GpuDevice * gpu) {
+    for (int kind = 0; kind < GPU_SAMPLER_COUNT; ++kind) {
+        if (gpu->samplers[kind]) {
+            SDL_ReleaseGPUSampler(gpu->device, gpu->samplers[kind]);
+            gpu->samplers[kind] = NULL;
+        }
+    }
 }
 
 GpuDevice * gpu_device_create(const GpuDeviceDesc * desc) {
@@ -104,6 +137,11 @@ GpuDevice * gpu_device_create(const GpuDeviceDesc * desc) {
         return NULL;
     }
 
+    if (!gpu_init_samplers(gpu)) {
+        gpu_device_destroy(gpu);
+        return NULL;
+    }
+
     gpu_log_device_info(gpu->device);
     return gpu;
 }
@@ -113,6 +151,7 @@ void gpu_device_destroy(GpuDevice * gpu) {
 
     if (gpu->device) {
         SDL_WaitForGPUIdle(gpu->device);
+        gpu_release_samplers(gpu);
         SDL_DestroyGPUDevice(gpu->device);
     }
 
@@ -136,6 +175,11 @@ SDL_GPUShaderFormat gpu_device_shader_format(const GpuDevice * gpu) {
 
 SDL_GPUTextureFormat gpu_device_depth_format(const GpuDevice * gpu) {
     return gpu ? gpu->depth_format : SDL_GPU_TEXTUREFORMAT_INVALID;
+}
+
+SDL_GPUSampler * gpu_device_sampler(const GpuDevice * gpu, const GpuSamplerKind kind) {
+    if (!gpu || (unsigned) kind >= GPU_SAMPLER_COUNT) return NULL;
+    return gpu->samplers[kind];
 }
 
 const char * gpu_device_shader_extension(const GpuDevice * gpu) {
