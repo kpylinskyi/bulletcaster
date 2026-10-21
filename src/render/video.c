@@ -4,6 +4,7 @@
 
 #include "render/video.h"
 #include "render/video_internal.h"
+#include "render/gpu/gpu_device.h"
 
 #include <SDL3/SDL.h>
 
@@ -12,14 +13,8 @@ enum {
     VIDEO_HEIGHT = 1280
 };
 
-#ifdef NDEBUG
-static const bool gpu_debug_mode = false;
-#else
-static const bool gpu_debug_mode = true;
-#endif
-
 static SDL_Window *window = NULL;
-static SDL_GPUDevice *device = NULL;
+static GpuDevice * gpu = NULL;
 static SDL_Renderer *renderer = NULL;
 
 // Renderer-side view of the scene-owned GPU texture.
@@ -52,36 +47,11 @@ bool video_init(void) {
         goto fail;
     }
 
-#ifdef GAME_SHADER_FORMAT_MSL
-    const SDL_GPUShaderFormat shader_format = SDL_GPU_SHADERFORMAT_MSL;
-#else
-    const SDL_GPUShaderFormat shader_format = SDL_GPU_SHADERFORMAT_SPIRV;
-#endif
-
-    device = SDL_CreateGPUDevice(shader_format, gpu_debug_mode, NULL);
-    if (!device) {
-        SDL_LogError(
-            SDL_LOG_CATEGORY_RENDER,
-            "Failed to create GPU device: %s",
-            SDL_GetError()
-        );
-
-        goto fail;
-    }
-
-    const SDL_PropertiesID device_props = SDL_GetGPUDeviceProperties(device);
-    const char *gpu_name = SDL_GetStringProperty(device_props, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown");
-    const char *gpu_driver = SDL_GetGPUDeviceDriver(device);
-    const char *driver_info = SDL_GetStringProperty(device_props,SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING,NULL);
-
-    if (driver_info && driver_info[0] != '\0') {
-        SDL_Log("GPU: %s (%s, %s)", gpu_name, gpu_driver, driver_info);
-    } else {
-        SDL_Log("GPU: %s (%s)", gpu_name, gpu_driver);
-    }
+    gpu = gpu_device_create(NULL);
+    if (!gpu) goto fail;
 
     // the 2D renderer shares our device, so it can composite the scene texture
-    renderer = SDL_CreateGPURenderer(device, window);
+    renderer = SDL_CreateGPURenderer(gpu_device_handle(gpu), window);
     if (!renderer) {
         SDL_LogError(
             SDL_LOG_CATEGORY_RENDER,
@@ -166,30 +136,25 @@ void video_destroy_scene_texture(void) {
 void video_teardown(void) {
     video_set_mouse_relative_mode(false);
 
-    if (device)
-        SDL_WaitForGPUIdle(device);
-
-    if (scene_texture)
-        video_destroy_scene_texture();
-
-    if (renderer)
-        SDL_DestroyRenderer(renderer);
-
-    if (device)
-        SDL_DestroyGPUDevice(device);
-
-    if (window)
-        SDL_DestroyWindow(window);
+    gpu_device_wait_idle(gpu);
+    video_destroy_scene_texture();
+    if (renderer) SDL_DestroyRenderer(renderer);
+    gpu_device_destroy(gpu);
+    if (window) SDL_DestroyWindow(window);
 
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 
     renderer = NULL;
-    device = NULL;
+    gpu = NULL;
     window = NULL;
 }
 
+GpuDevice * video_internal_get_gpu(void) {
+    return gpu;
+}
+
 SDL_GPUDevice *video_internal_get_device(void) {
-    return device;
+    return gpu_device_handle(gpu);
 }
 
 SDL_Renderer *video_internal_get_renderer(void) {
