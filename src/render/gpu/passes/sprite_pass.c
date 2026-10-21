@@ -27,7 +27,7 @@ bool sprite_pass_init(GpuDevice * gpu, const SDL_GPUTextureFormat depth_format) 
     SDL_GPUDevice * device = gpu_device_handle(gpu);
     if (!device) return false;
 
-    pipeline = passes_create_graphics_pipeline(device,
+    pipeline = passes_create_graphics_pipeline(gpu,
         "sprite.vert", (ShaderResources) {
             .samplers        = BC_SPRITE_VS_SAMPLERS,
             .storage_buffers = BC_SPRITE_VS_STORAGE_BUFFERS,

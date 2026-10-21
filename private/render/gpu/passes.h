@@ -15,7 +15,7 @@ bool passes_init(GpuDevice * gpu, SDL_GPUTextureFormat depth_format);
 void passes_teardown(void);
 
 SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
-    SDL_GPUDevice *device,
+    const GpuDevice * gpu,
     const char *vertex_name, ShaderResources vertex_resources,
     const char *fragment_name, ShaderResources fragment_resources,
     SDL_GPUCompareOp depth_compare,

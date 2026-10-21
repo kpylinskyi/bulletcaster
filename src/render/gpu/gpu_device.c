@@ -14,19 +14,23 @@ static const bool gpu_debug_default = true;
 
 static const char * const gpu_shader_dir_default = "shaders";
 
+typedef struct GpuShaderTarget {
+    SDL_GPUShaderFormat format;
+    const char * extension;
+    const char * entrypoint;
+} GpuShaderTarget;
+
+#ifdef GAME_SHADER_FORMAT_MSL
+static const GpuShaderTarget gpu_shader_target = { SDL_GPU_SHADERFORMAT_MSL, "msl", "main0" };
+#else
+static const GpuShaderTarget gpu_shader_target = { SDL_GPU_SHADERFORMAT_SPIRV, "spv", "main" };
+#endif
+
 struct GpuDevice {
     SDL_GPUDevice * device;
-    SDL_GPUShaderFormat shader_format;
+    GpuShaderTarget shader;
     char * shader_dir;
 };
-
-static SDL_GPUShaderFormat gpu_pick_shader_format(void) {
-#ifdef GAME_SHADER_FORMAT_MSL
-    return SDL_GPU_SHADERFORMAT_MSL;
-#else
-    return SDL_GPU_SHADERFORMAT_SPIRV;
-#endif
-}
 
 static void gpu_log_device_info(SDL_GPUDevice * device) {
     const SDL_PropertiesID props = SDL_GetGPUDeviceProperties(device);
@@ -51,7 +55,7 @@ GpuDevice * gpu_device_create(const GpuDeviceDesc * desc) {
         return NULL;
     }
 
-    gpu->shader_format = gpu_pick_shader_format();
+    gpu->shader = gpu_shader_target;
 
     gpu->shader_dir = SDL_strdup(shader_dir);
     if (!gpu->shader_dir) {
@@ -60,7 +64,7 @@ GpuDevice * gpu_device_create(const GpuDeviceDesc * desc) {
         return NULL;
     }
 
-    gpu->device = SDL_CreateGPUDevice(gpu->shader_format, debug, NULL);
+    gpu->device = SDL_CreateGPUDevice(gpu->shader.format, debug, NULL);
     if (!gpu->device) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create GPU device: %s", SDL_GetError());
         gpu_device_destroy(gpu);
@@ -94,7 +98,15 @@ SDL_GPUDevice * gpu_device_handle(const GpuDevice * gpu) {
 }
 
 SDL_GPUShaderFormat gpu_device_shader_format(const GpuDevice * gpu) {
-    return gpu ? gpu->shader_format : SDL_GPU_SHADERFORMAT_INVALID;
+    return gpu ? gpu->shader.format : SDL_GPU_SHADERFORMAT_INVALID;
+}
+
+const char * gpu_device_shader_extension(const GpuDevice * gpu) {
+    return gpu ? gpu->shader.extension : NULL;
+}
+
+const char * gpu_device_shader_entrypoint(const GpuDevice * gpu) {
+    return gpu ? gpu->shader.entrypoint : NULL;
 }
 
 const char * gpu_device_shader_dir(const GpuDevice * gpu) {

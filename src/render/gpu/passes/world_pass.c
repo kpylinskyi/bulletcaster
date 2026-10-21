@@ -69,7 +69,7 @@ bool world_pass_init(GpuDevice *gpu, const SDL_GPUTextureFormat depth_format) {
     SDL_GPUDevice *device = gpu_device_handle(gpu);
     if (!device) return false;
 
-    pipeline = passes_create_graphics_pipeline(device,
+    pipeline = passes_create_graphics_pipeline(gpu,
         "world.vert", (ShaderResources) {
             .samplers        = BC_WORLD_VS_SAMPLERS,
             .storage_buffers = BC_WORLD_VS_STORAGE_BUFFERS,
