@@ -10,6 +10,14 @@
 void *gpu_map_transfer_buffer(SDL_GPUDevice *device, SDL_GPUTransferBuffer *transfer, bool cycle);
 void gpu_unmap_transfer_buffer(SDL_GPUDevice *device, SDL_GPUTransferBuffer *transfer);
 
+SDL_GPUTexture *gpu_create_texture_2d(
+    SDL_GPUDevice *device,
+    Uint32 width,
+    Uint32 height,
+    SDL_GPUTextureFormat format,
+    SDL_GPUTextureUsageFlags usage
+);
+
 SDL_GPUCopyPass *gpu_begin_copy_pass(SDL_GPUCommandBuffer *cmd);
 void gpu_end_copy_pass(SDL_GPUCopyPass *copy);
 

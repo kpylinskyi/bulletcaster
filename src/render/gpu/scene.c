@@ -3,6 +3,7 @@
 //
 
 #include "render/gpu/scene.h"
+#include "render/gpu/gpu.h"
 #include "render/gpu/passes/sprite_pass.h"
 #include "render/gpu/passes/world_pass.h"
 #include "render/uniforms/camera_uniforms.h"
@@ -71,15 +72,11 @@ bool scene_init(SDL_GPUDevice *gpu_device, const int width, const int height) {
     }
 
     device = gpu_device;
-    color_texture = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
-        .type = SDL_GPU_TEXTURETYPE_2D,
-        .format = SCENE_COLOR_FORMAT,
-        .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
-        .width = (Uint32) width,
-        .height = (Uint32) height,
-        .layer_count_or_depth = 1,
-        .num_levels = 1
-    });
+    color_texture = gpu_create_texture_2d(device,
+        (Uint32) width,
+        (Uint32) height,
+        SCENE_COLOR_FORMAT,
+        SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
     if (!color_texture) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene color target: %s", SDL_GetError());
         scene_teardown();
@@ -93,15 +90,11 @@ bool scene_init(SDL_GPUDevice *gpu_device, const int width, const int height) {
         SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET
     ) ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT : SDL_GPU_TEXTUREFORMAT_D16_UNORM;
 
-    depth_texture = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
-        .type = SDL_GPU_TEXTURETYPE_2D,
-        .format = depth_format,
-        .usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
-        .width = (Uint32) width,
-        .height = (Uint32) height,
-        .layer_count_or_depth = 1,
-        .num_levels = 1
-    });
+    depth_texture = gpu_create_texture_2d(device,
+        (Uint32) width,
+        (Uint32) height,
+        depth_format,
+        SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET);
     if (!depth_texture) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene depth target: %s", SDL_GetError());
         scene_teardown();
