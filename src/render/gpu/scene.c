@@ -6,7 +6,7 @@
 #include "render/gpu/gpu.h"
 #include "render/gpu/passes/sprite_pass.h"
 #include "render/gpu/passes/world_pass.h"
-#include "render/uniforms/camera_uniforms.h"
+#include "render/gpu_types.h"
 #include "world/tile.h"
 #include "world/world.h"
 
