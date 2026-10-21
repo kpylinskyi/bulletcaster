@@ -3,6 +3,7 @@
 //
 
 #include "render/gpu/scene.h"
+#include "bindings.h"
 #include "render/gpu/gpu.h"
 #include "render/gpu/passes/sprite_pass.h"
 #include "render/gpu/passes/world_pass.h"
@@ -129,8 +130,8 @@ bool scene_render(const FrameView *view) {
     }
 
     const CameraUniforms camera = get_camera_uniforms(view);
-    SDL_PushGPUVertexUniformData(cmd, 0, &camera, sizeof(camera));
-    SDL_PushGPUFragmentUniformData(cmd, 0, &camera, sizeof(camera));
+    SDL_PushGPUVertexUniformData(cmd, BC_UBO_CAMERA, &camera, sizeof(camera));
+    SDL_PushGPUFragmentUniformData(cmd, BC_UBO_CAMERA, &camera, sizeof(camera));
 
     Uint32 sprite_count = 0;
     if (!sprite_pass_upload(device, cmd, &sprite_count)) {

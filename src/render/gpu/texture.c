@@ -11,7 +11,7 @@
 #include <SDL3/SDL.h>
 
 #include "SDL3_image/SDL_image.h"
-#include "world/sprite.h"
+#include "bindings.h"
 #include "world/tile.h"
 
 // magenta color represents missing texture (R, G, B, A bytes)
@@ -20,6 +20,8 @@ static const Uint8 texture_missing_color[4] = {0xFF, 0x00, 0xCD, 0xFF};
 // check textures size is power of two
 _Static_assert((TILE_TEXTURE_WIDTH & (TILE_TEXTURE_WIDTH - 1)) == 0, "Tile width must be power of two");
 _Static_assert((TILE_TEXTURE_HEIGHT & (TILE_TEXTURE_HEIGHT - 1)) == 0, "Tile height must be power of two");
+_Static_assert(TILE_TEXTURE_WIDTH == BC_TILE_TEXTURE_SIZE, "Tile width must match world.frag TILE_SIZE");
+_Static_assert(TILE_TEXTURE_HEIGHT == BC_TILE_TEXTURE_SIZE, "Tile height must match world.frag TILE_SIZE");
 
 static SDL_GPUTexture *tile_array = NULL;
 static SDL_GPUTexture *sprite_array = NULL;

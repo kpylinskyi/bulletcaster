@@ -6,9 +6,11 @@
 
 #include <SDL3/SDL.h>
 
+#include "bindings.h"
 #include "render/gpu/passes.h"
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
+#include "render/gpu_types.h"
 #include "world/sprite.h"
 #include "world/tile.h"
 #include "world/world.h"
@@ -25,8 +27,16 @@ bool sprite_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_fo
     if (!device) return false;
 
     pipeline = passes_create_graphics_pipeline(device,
-        "sprite.vert", (ShaderResources) { .storage_buffers = 1, .uniform_buffers = 1 },
-        "sprite.frag", (ShaderResources) { .samplers = 1 },
+        "sprite.vert", (ShaderResources) {
+            .samplers        = BC_SPRITE_VS_SAMPLERS,
+            .storage_buffers = BC_SPRITE_VS_STORAGE_BUFFERS,
+            .uniform_buffers = BC_SPRITE_VS_UNIFORM_BUFFERS
+        },
+        "sprite.frag", (ShaderResources) {
+            .samplers        = BC_SPRITE_FS_SAMPLERS,
+            .storage_buffers = BC_SPRITE_FS_STORAGE_BUFFERS,
+            .uniform_buffers = BC_SPRITE_FS_UNIFORM_BUFFERS
+        },
         SDL_GPU_COMPAREOP_LESS,
         depth_format);
     sampler = SDL_CreateGPUSampler(device, &(SDL_GPUSamplerCreateInfo) {
@@ -128,10 +138,10 @@ void sprite_pass_record(SDL_GPURenderPass *pass, const Uint32 instance_count) {
     if (instance_count == 0) return;
 
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
-    SDL_BindGPUVertexStorageBuffers(pass, 0, &instance_buffer, 1);
-    SDL_BindGPUFragmentSamplers(pass, 0, &(SDL_GPUTextureSamplerBinding) {
+    SDL_BindGPUVertexStorageBuffers(pass, BC_SPRITE_VS_SBO_INSTANCES, &instance_buffer, 1);
+    SDL_BindGPUFragmentSamplers(pass, BC_SPRITE_FS_TEX_SPRITES, &(SDL_GPUTextureSamplerBinding) {
         .texture = texture_get_sprites(),
         .sampler = sampler
     }, 1);
-    SDL_DrawGPUPrimitives(pass, 6, instance_count, 0, 0);
+    SDL_DrawGPUPrimitives(pass, BC_SPRITE_VERTEX_COUNT, instance_count, 0, 0);
 }

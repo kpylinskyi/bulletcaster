@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "bindings.h"
 #include "render/gpu/passes.h"
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
@@ -68,8 +69,16 @@ bool world_pass_init(SDL_GPUDevice *device, const SDL_GPUTextureFormat depth_for
     if (!device) return false;
 
     pipeline = passes_create_graphics_pipeline(device,
-        "world.vert", (ShaderResources) {0},
-        "world.frag", (ShaderResources) { .samplers = 2, .uniform_buffers = 1 },
+        "world.vert", (ShaderResources) {
+            .samplers        = BC_WORLD_VS_SAMPLERS,
+            .storage_buffers = BC_WORLD_VS_STORAGE_BUFFERS,
+            .uniform_buffers = BC_WORLD_VS_UNIFORM_BUFFERS
+        },
+        "world.frag", (ShaderResources) {
+            .samplers        = BC_WORLD_FS_SAMPLERS,
+            .storage_buffers = BC_WORLD_FS_STORAGE_BUFFERS,
+            .uniform_buffers = BC_WORLD_FS_UNIFORM_BUFFERS
+        },
         SDL_GPU_COMPAREOP_ALWAYS,
         depth_format);
 
@@ -107,9 +116,9 @@ void world_pass_teardown(SDL_GPUDevice *device) {
 
 void world_pass_record(SDL_GPURenderPass *pass) {
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
-    SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[]) {
-        { .texture = map_texture, .sampler = sampler },
-        { .texture = texture_get_tiles(), .sampler = sampler }
-    }, 2);
-    SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[BC_WORLD_FS_SAMPLERS]) {
+        [BC_WORLD_FS_TEX_MAP]   = { .texture = map_texture, .sampler = sampler },
+        [BC_WORLD_FS_TEX_TILES] = { .texture = texture_get_tiles(), .sampler = sampler }
+    }, BC_WORLD_FS_SAMPLERS);
+    SDL_DrawGPUPrimitives(pass, BC_WORLD_VERTEX_COUNT, 1, 0, 0);
 }
