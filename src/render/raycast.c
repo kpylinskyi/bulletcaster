@@ -35,6 +35,7 @@ typedef struct {
     float plane_screen[4];
     float projection[4];
     Sint32 surfaces[4];
+    Sint32 debug[4];
 } CameraUniforms;
 
 // Must match SpriteInstance in shaders/sprite.vert (std430).
@@ -56,6 +57,8 @@ static SDL_GPUTexture *column_texture = NULL;
 static SDL_GPUBuffer *sprite_buffer = NULL;
 static SDL_GPUTransferBuffer *sprite_transfer = NULL;
 static int sprite_capacity = 0;
+
+static bool depth_view = false;
 
 static SDL_GPUGraphicsPipeline *create_pipeline(
     SDL_GPUDevice *device,
@@ -227,7 +230,7 @@ bool raycast_init(void) {
 
     sprite_pipeline = create_pipeline(device,
         "sprite.vert", (ShaderResources) { .storage_buffers = 1, .uniform_buffers = 1 },
-        "sprite.frag", (ShaderResources) { .samplers = 1 },
+        "sprite.frag", (ShaderResources) { .samplers = 1, .uniform_buffers = 1 },
         VIDEO_SCENE_COLOR_FORMAT, depth_format, SDL_GPU_COMPAREOP_LESS);
 
     nearest_sampler = SDL_CreateGPUSampler(device, &(SDL_GPUSamplerCreateInfo) {
@@ -306,6 +309,12 @@ static CameraUniforms get_camera_uniforms(void) {
             raycast_floor_tile,
             MAP_W,
             MAP_H
+        },
+        .debug = {
+            depth_view ? 1 : 0,
+            0,
+            0,
+            0
         }
     };
 }
@@ -355,6 +364,10 @@ static int upload_sprites(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd) {
     SDL_EndGPUCopyPass(copy);
 
     return count;
+}
+
+void raycast_set_depth_view(const bool enabled) {
+    depth_view = enabled;
 }
 
 void raycast_render(void) {

@@ -57,6 +57,7 @@ int main(const int argc, char* argv[]) {
             metrics_section_end(METRICS_SECTION_UPDATE);
 
             metrics_section_begin(METRICS_SECTION_RENDER);
+            raycast_set_depth_view(input_show_depth());
             raycast_render();
             metrics_section_end(METRICS_SECTION_RENDER);
 

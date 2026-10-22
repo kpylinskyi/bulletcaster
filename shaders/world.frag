@@ -57,6 +57,8 @@ void main() {
     int draw_end = clamp(int(wall_bottom), 0, screen_height - 1);
 
     vec4 color;
+    // distance to whatever this pixel shows, for the depth view
+    float surface_distance = hit.distance;
 
     if (y >= draw_start && y <= draw_end) {
         float texture_step = float(TILE_SIZE) / projected_height;
@@ -80,8 +82,9 @@ void main() {
 
         ivec2 texel = ivec2(float(TILE_SIZE) * fract(world));
         color = darker(tile_texel(is_ceiling ? CEILING_TILE : FLOOR_TILE, texel.x, texel.y));
+        surface_distance = row_distance;
     }
 
-    out_color = vec4(color.rgb, 1.0);
+    out_color = DEPTH_VIEW ? vec4(depth_view_color(surface_distance), 1.0) : vec4(color.rgb, 1.0);
     gl_FragDepth = clamp(hit.distance / DEPTH_FAR, 0.0, 1.0);
 }

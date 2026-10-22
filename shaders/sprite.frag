@@ -1,4 +1,8 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#define CAMERA_SET 3
+#include "camera.glsl"
 
 layout(set = 2, binding = 0) uniform sampler2DArray sprite_textures;
 
@@ -16,5 +20,7 @@ void main() {
     // fully transparent texels are holes in the sprite
     if (color.a == 0.0) discard;
 
-    out_color = vec4(color.rgb, 1.0);
+    out_color = DEPTH_VIEW
+        ? vec4(depth_view_color(gl_FragCoord.z * DEPTH_FAR), 1.0)
+        : vec4(color.rgb, 1.0);
 }
