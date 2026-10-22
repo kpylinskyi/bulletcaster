@@ -20,6 +20,7 @@ target_sources(BulletCaster PRIVATE
         render/raycast_fallback.c
         render/gpu/gpu_device.c
         render/gpu/gpu_resources.c
+        render/gpu/gpu_pipeline.c
         render/gpu/passes.c
         render/gpu/scene.c
         render/gpu/shader.c

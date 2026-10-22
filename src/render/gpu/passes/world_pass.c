@@ -7,7 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include "bindings.h"
-#include "render/gpu/passes.h"
+#include "render/gpu/gpu_pipeline.h"
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
 #include "render/gpu/gpu_resources.h"
@@ -94,11 +94,14 @@ bool world_pass_init(GpuDevice *gpu, const int column_count) {
     SDL_GPUDevice *device = gpu_device_handle(gpu);
     if (!device || column_count <= 0) return false;
 
-    column_pipeline = passes_create_graphics_pipeline(gpu,
-        &world_vs, &columns_fs,
-        COLUMN_HIT_FORMAT,
-        SDL_GPU_COMPAREOP_ALWAYS,
-        SDL_GPU_TEXTUREFORMAT_INVALID);
+    // its own render pass with no depth target
+    column_pipeline = gpu_pipeline_create(gpu, &(GpuGraphicsPipelineDesc) {
+        .vertex = &world_vs,
+        .fragment = &columns_fs,
+        .cull = SDL_GPU_CULLMODE_NONE,
+        .color_format = COLUMN_HIT_FORMAT,
+        .debug_name = "wall columns"
+    });
 
     column_texture = gpu_texture_create(gpu, &(GpuTextureDesc) {
         .format = COLUMN_HIT_FORMAT,
@@ -108,11 +111,16 @@ bool world_pass_init(GpuDevice *gpu, const int column_count) {
         .debug_name = "wall column hits"
     });
 
-    pipeline = passes_create_graphics_pipeline(gpu,
-        &world_vs, &world_fs,
-        SCENE_COLOR_FORMAT,
-        SDL_GPU_COMPAREOP_ALWAYS,
-        gpu_device_depth_format(gpu));
+    // covers every pixel, so it always passes and writes the wall distance sprites test against
+    pipeline = gpu_pipeline_create(gpu, &(GpuGraphicsPipelineDesc) {
+        .vertex = &world_vs,
+        .fragment = &world_fs,
+        .cull = SDL_GPU_CULLMODE_NONE,
+        .color_format = SCENE_COLOR_FORMAT,
+        .depth_format = gpu_device_depth_format(gpu),
+        .depth = { .test = true, .write = true, .compare = SDL_GPU_COMPAREOP_ALWAYS },
+        .debug_name = "world"
+    });
 
     sampler = gpu_device_sampler(gpu, GPU_SAMPLER_POINT_CLAMP);
 

@@ -6,22 +6,11 @@
 #define BULLETCASTER_PASSES_H
 
 #include <stdbool.h>
-#include <SDL3/SDL_gpu.h>
 
 #include "render/gpu/gpu_device.h"
-#include "render/gpu/shader.h"
 
 // scene_width: one wall ray is cast per column of the scene
 bool passes_init(GpuDevice * gpu, int scene_width);
 void passes_teardown(void);
-
-SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
-    const GpuDevice * gpu,
-    const GpuShaderDesc * vertex_desc,
-    const GpuShaderDesc * fragment_desc,
-    SDL_GPUTextureFormat color_format,
-    SDL_GPUCompareOp depth_compare,
-    SDL_GPUTextureFormat depth_format // SDL_GPU_TEXTUREFORMAT_INVALID for a pass without depth
-);
 
 #endif //BULLETCASTER_PASSES_H
