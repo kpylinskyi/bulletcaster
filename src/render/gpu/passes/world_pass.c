@@ -17,6 +17,31 @@
 // one texel per screen column, see out_hit in shaders/columns.frag
 #define COLUMN_HIT_FORMAT SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT
 
+// world.vert is a fullscreen triangle shared by the column and world pipelines
+static const GpuShaderDesc world_vs = {
+    .name = "world.vert",
+    .stage = SDL_GPU_SHADERSTAGE_VERTEX,
+    .samplers = BC_WORLD_VS_SAMPLERS,
+    .storage_buffers = BC_WORLD_VS_STORAGE_BUFFERS,
+    .uniform_buffers = BC_WORLD_VS_UNIFORM_BUFFERS
+};
+
+static const GpuShaderDesc columns_fs = {
+    .name = "columns.frag",
+    .stage = SDL_GPU_SHADERSTAGE_FRAGMENT,
+    .samplers = BC_COLUMNS_FS_SAMPLERS,
+    .storage_buffers = BC_COLUMNS_FS_STORAGE_BUFFERS,
+    .uniform_buffers = BC_COLUMNS_FS_UNIFORM_BUFFERS
+};
+
+static const GpuShaderDesc world_fs = {
+    .name = "world.frag",
+    .stage = SDL_GPU_SHADERSTAGE_FRAGMENT,
+    .samplers = BC_WORLD_FS_SAMPLERS,
+    .storage_buffers = BC_WORLD_FS_STORAGE_BUFFERS,
+    .uniform_buffers = BC_WORLD_FS_UNIFORM_BUFFERS
+};
+
 static SDL_GPUGraphicsPipeline *column_pipeline = NULL;
 static SDL_GPUGraphicsPipeline *pipeline = NULL;
 static SDL_GPUTexture *map_texture = NULL;
@@ -70,16 +95,7 @@ bool world_pass_init(GpuDevice *gpu, const int column_count) {
     if (!device || column_count <= 0) return false;
 
     column_pipeline = passes_create_graphics_pipeline(gpu,
-        "world.vert", (ShaderResources) {
-            .samplers        = BC_WORLD_VS_SAMPLERS,
-            .storage_buffers = BC_WORLD_VS_STORAGE_BUFFERS,
-            .uniform_buffers = BC_WORLD_VS_UNIFORM_BUFFERS
-        },
-        "columns.frag", (ShaderResources) {
-            .samplers        = BC_COLUMNS_FS_SAMPLERS,
-            .storage_buffers = BC_COLUMNS_FS_STORAGE_BUFFERS,
-            .uniform_buffers = BC_COLUMNS_FS_UNIFORM_BUFFERS
-        },
+        &world_vs, &columns_fs,
         COLUMN_HIT_FORMAT,
         SDL_GPU_COMPAREOP_ALWAYS,
         SDL_GPU_TEXTUREFORMAT_INVALID);
@@ -93,16 +109,7 @@ bool world_pass_init(GpuDevice *gpu, const int column_count) {
     });
 
     pipeline = passes_create_graphics_pipeline(gpu,
-        "world.vert", (ShaderResources) {
-            .samplers        = BC_WORLD_VS_SAMPLERS,
-            .storage_buffers = BC_WORLD_VS_STORAGE_BUFFERS,
-            .uniform_buffers = BC_WORLD_VS_UNIFORM_BUFFERS
-        },
-        "world.frag", (ShaderResources) {
-            .samplers        = BC_WORLD_FS_SAMPLERS,
-            .storage_buffers = BC_WORLD_FS_STORAGE_BUFFERS,
-            .uniform_buffers = BC_WORLD_FS_UNIFORM_BUFFERS
-        },
+        &world_vs, &world_fs,
         SCENE_COLOR_FORMAT,
         SDL_GPU_COMPAREOP_ALWAYS,
         gpu_device_depth_format(gpu));

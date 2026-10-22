@@ -43,8 +43,8 @@ void passes_teardown(void) {
 
 SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
     const GpuDevice * gpu_device,
-    const char *vertex_name, const ShaderResources vertex_resources,
-    const char *fragment_name, const ShaderResources fragment_resources,
+    const GpuShaderDesc * vertex_desc,
+    const GpuShaderDesc * fragment_desc,
     const SDL_GPUTextureFormat color_format,
     const SDL_GPUCompareOp depth_compare,
     const SDL_GPUTextureFormat depth_format
@@ -55,8 +55,8 @@ SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
         return NULL;
     }
 
-    SDL_GPUShader *vertex = shader_load(gpu_device, vertex_name, vertex_resources);
-    SDL_GPUShader *fragment = shader_load(gpu_device, fragment_name, fragment_resources);
+    SDL_GPUShader *vertex = shader_load(gpu_device, vertex_desc);
+    SDL_GPUShader *fragment = shader_load(gpu_device, fragment_desc);
     SDL_GPUGraphicsPipeline *pipeline = NULL;
     const bool has_depth = depth_format != SDL_GPU_TEXTUREFORMAT_INVALID;
 
@@ -86,7 +86,7 @@ SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
         if (!pipeline) {
             SDL_LogError(SDL_LOG_CATEGORY_RENDER,
                 "Failed to create graphics pipeline '%s' + '%s': %s",
-                vertex_name, fragment_name, SDL_GetError());
+                vertex_desc->name, fragment_desc->name, SDL_GetError());
         }
     }
 

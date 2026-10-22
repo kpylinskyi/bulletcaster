@@ -17,8 +17,8 @@ void passes_teardown(void);
 
 SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
     const GpuDevice * gpu,
-    const char *vertex_name, ShaderResources vertex_resources,
-    const char *fragment_name, ShaderResources fragment_resources,
+    const GpuShaderDesc * vertex_desc,
+    const GpuShaderDesc * fragment_desc,
     SDL_GPUTextureFormat color_format,
     SDL_GPUCompareOp depth_compare,
     SDL_GPUTextureFormat depth_format // SDL_GPU_TEXTUREFORMAT_INVALID for a pass without depth

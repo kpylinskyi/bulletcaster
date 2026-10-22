@@ -5,14 +5,21 @@
 
 #include "render/gpu/gpu_device.h"
 
-typedef struct {
-    Uint32 samplers;
-    Uint32 storage_buffers;
-    Uint32 uniform_buffers;
-} ShaderResources;
+/*
+ * One compiled shader and the resources it binds. The counts must match the shader exactly;
+ * take them from bindings.h. Format, entry point and folder come from the GpuDevice.
+ */
 
-// loads <shader_dir>/<name>.<spv|msl> for the device's shader format;
-// the stage is taken from the .vert / .frag extension
-SDL_GPUShader *shader_load(const GpuDevice *gpu, const char *name, ShaderResources resources);
+typedef struct GpuShaderDesc {
+    const char * name;                  // file name without extension, e.g. "world.frag"
+    SDL_GPUShaderStage stage;           // must agree with the .vert / .frag suffix of name
+    Uint32 samplers;                    // sampled textures (texture + sampler pairs)
+    Uint32 storage_textures;            // read-only storage textures
+    Uint32 storage_buffers;             // read-only storage buffers
+    Uint32 uniform_buffers;             // uniform buffer slots
+} GpuShaderDesc;
+
+// loads <shader_dir>/<name>.<spv|msl> for the device's shader format
+SDL_GPUShader *shader_load(const GpuDevice *gpu, const GpuShaderDesc * desc);
 
 #endif //BULLETCASTER_SHADER_H

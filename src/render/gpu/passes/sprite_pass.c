@@ -17,6 +17,22 @@
 #include "world/tile.h"
 #include "world/world.h"
 
+static const GpuShaderDesc sprite_vs = {
+    .name = "sprite.vert",
+    .stage = SDL_GPU_SHADERSTAGE_VERTEX,
+    .samplers = BC_SPRITE_VS_SAMPLERS,
+    .storage_buffers = BC_SPRITE_VS_STORAGE_BUFFERS,
+    .uniform_buffers = BC_SPRITE_VS_UNIFORM_BUFFERS
+};
+
+static const GpuShaderDesc sprite_fs = {
+    .name = "sprite.frag",
+    .stage = SDL_GPU_SHADERSTAGE_FRAGMENT,
+    .samplers = BC_SPRITE_FS_SAMPLERS,
+    .storage_buffers = BC_SPRITE_FS_STORAGE_BUFFERS,
+    .uniform_buffers = BC_SPRITE_FS_UNIFORM_BUFFERS
+};
+
 static SDL_GPUGraphicsPipeline *pipeline = NULL;
 static SDL_GPUBuffer *instance_buffer = NULL;
 static SDL_GPUTransferBuffer *instance_transfer = NULL;
@@ -28,16 +44,7 @@ bool sprite_pass_init(const GpuDevice * gpu) {
     if (!device) return false;
 
     pipeline = passes_create_graphics_pipeline(gpu,
-        "sprite.vert", (ShaderResources) {
-            .samplers        = BC_SPRITE_VS_SAMPLERS,
-            .storage_buffers = BC_SPRITE_VS_STORAGE_BUFFERS,
-            .uniform_buffers = BC_SPRITE_VS_UNIFORM_BUFFERS
-        },
-        "sprite.frag", (ShaderResources) {
-            .samplers        = BC_SPRITE_FS_SAMPLERS,
-            .storage_buffers = BC_SPRITE_FS_STORAGE_BUFFERS,
-            .uniform_buffers = BC_SPRITE_FS_UNIFORM_BUFFERS
-        },
+        &sprite_vs, &sprite_fs,
         SCENE_COLOR_FORMAT,
         SDL_GPU_COMPAREOP_LESS,
         gpu_device_depth_format(gpu));

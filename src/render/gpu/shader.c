@@ -2,28 +2,38 @@
 
 #include <SDL3/SDL.h>
 
-SDL_GPUShader *shader_load(const GpuDevice * gpu, const char * const name, const ShaderResources resources) {
+#include "core/path.h"
+
+// the stage decides, the suffix only double-checks it: SDL_GPU_SHADERSTAGE_VERTEX is 0,
+// so a forgotten .stage would otherwise quietly turn a fragment shader into a vertex one
+static bool shader_stage_matches_name(const GpuShaderDesc * desc) {
+    const bool named_vertex = SDL_strstr(desc->name, ".vert") != NULL;
+    const bool named_fragment = SDL_strstr(desc->name, ".frag") != NULL;
+
+    switch (desc->stage) {
+        case SDL_GPU_SHADERSTAGE_VERTEX:   return named_vertex;
+        case SDL_GPU_SHADERSTAGE_FRAGMENT: return named_fragment;
+        default:                           return false;
+    }
+}
+
+SDL_GPUShader *shader_load(const GpuDevice * gpu, const GpuShaderDesc * desc) {
     SDL_GPUDevice *device = gpu_device_handle(gpu);
-    if (!device || !name) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot load a shader without a GPU device and a name");
+    if (!device || !desc || !desc->name) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot load a shader without a GPU device and a descriptor");
         return NULL;
     }
 
-    SDL_GPUShaderStage stage;
-    if (SDL_strstr(name, ".vert")) {
-        stage = SDL_GPU_SHADERSTAGE_VERTEX;
-    } else if (SDL_strstr(name, ".frag")) {
-        stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
-    } else {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Unknown shader stage for '%s'", name);
+    if (!shader_stage_matches_name(desc)) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Shader '%s' has the wrong stage %d", desc->name, (int) desc->stage);
         return NULL;
     }
 
-    char path[256];
+    char path[PATH_MAX_LENGTH];
     const int path_length = SDL_snprintf(path, sizeof(path), "%s/%s.%s",
-        gpu_device_shader_dir(gpu), name, gpu_device_shader_extension(gpu));
+        gpu_device_shader_dir(gpu), desc->name, gpu_device_shader_extension(gpu));
     if (path_length < 0 || (size_t) path_length >= sizeof(path)) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Shader path for '%s' is too long", name);
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Shader path for '%s' is too long", desc->name);
         return NULL;
     }
 
@@ -39,10 +49,11 @@ SDL_GPUShader *shader_load(const GpuDevice * gpu, const char * const name, const
         .code = code,
         .entrypoint = gpu_device_shader_entrypoint(gpu),
         .format = gpu_device_shader_format(gpu),
-        .stage = stage,
-        .num_samplers = resources.samplers,
-        .num_storage_buffers = resources.storage_buffers,
-        .num_uniform_buffers = resources.uniform_buffers
+        .stage = desc->stage,
+        .num_samplers = desc->samplers,
+        .num_storage_textures = desc->storage_textures,
+        .num_storage_buffers = desc->storage_buffers,
+        .num_uniform_buffers = desc->uniform_buffers
     });
 
     SDL_free(code);
