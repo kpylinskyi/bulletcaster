@@ -16,7 +16,7 @@ add_subdirectory(src)   # sources and include directories
 bc_enable_warnings(BulletCaster)
 
 bc_add_shaders(BulletCaster
-        SOURCES  world.vert world.frag sprite.vert sprite.frag
+        SOURCES  world.vert world.frag columns.frag sprite.vert sprite.frag
         INCLUDES ${PROJECT_SOURCE_DIR}/shaders/camera.glsl
 )
 

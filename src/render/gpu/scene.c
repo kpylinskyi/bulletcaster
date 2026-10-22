@@ -24,7 +24,7 @@ static SDL_GPUTexture *depth_texture = NULL;
 
 static bool render_failed = false;
 
-static CameraUniforms get_camera_uniforms(const FrameView *view) {
+static CameraUniforms get_camera_uniforms(const FrameView *view, const bool depth_view) {
     return (CameraUniforms) {
         .pos_dir = {
             (float) view->pos_x, (float) view->pos_y,
@@ -45,6 +45,12 @@ static CameraUniforms get_camera_uniforms(const FrameView *view) {
             raycast_floor_tile,
             MAP_W,
             MAP_H
+        },
+        .debug = {
+            depth_view ? 1 : 0,
+            0,
+            0,
+            0
         }
     };
 }
@@ -102,7 +108,7 @@ void scene_teardown(void) {
     gpu = NULL;
 }
 
-bool scene_render(const FrameView *view) {
+bool scene_render(const FrameView *view, const bool depth_view) {
     SDL_GPUDevice * device = gpu_device_handle(gpu);
     if (!device || !color_texture || !depth_texture || !view) {
         log_render_failure("Cannot render scene without initialized targets and a frame view", NULL);
@@ -115,7 +121,7 @@ bool scene_render(const FrameView *view) {
         return false;
     }
 
-    const CameraUniforms camera = get_camera_uniforms(view);
+    const CameraUniforms camera = get_camera_uniforms(view, depth_view);
     SDL_PushGPUVertexUniformData(cmd, BC_UBO_CAMERA, &camera, sizeof(camera));
     SDL_PushGPUFragmentUniformData(cmd, BC_UBO_CAMERA, &camera, sizeof(camera));
 
@@ -125,6 +131,15 @@ bool scene_render(const FrameView *view) {
     gpu_debug_group_pop(cmd);
     if (!uploaded) {
         log_render_failure("Failed to upload sprite instances", SDL_GetError());
+        SDL_CancelGPUCommandBuffer(cmd);
+        return false;
+    }
+
+    gpu_debug_group_push(cmd, "columns");
+    const bool columns_recorded = world_pass_record_columns(cmd);
+    gpu_debug_group_pop(cmd);
+    if (!columns_recorded) {
+        log_render_failure("Failed to begin column render pass", SDL_GetError());
         SDL_CancelGPUCommandBuffer(cmd);
         return false;
     }

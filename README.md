@@ -18,3 +18,9 @@ make run-release  # release build and run
 make clean        # clean build files
 make distclean    # remove build directories
 ```
+## Debug keybinds
+| Bind | Value                    |
+|------|--------------------------|
+| F3   | Toggle metrics           |
+| F4   | Toggle depth buffer view |
+

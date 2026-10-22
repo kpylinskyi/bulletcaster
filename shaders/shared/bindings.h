@@ -23,7 +23,16 @@
  * Uniform buffer slots, same index in both stages
  */
 
-#define BC_UBO_CAMERA					             0	// CameraUniforms, std140, 64 B
+#define BC_UBO_CAMERA					             0	// CameraUniforms, std140, 80 B
+
+/*
+ * Column pass: world.vert + columns.frag, one wall ray per screen column
+ */
+
+#define BC_COLUMNS_FS_TEX_MAP			       0	// sampler2D, tile ids
+#define BC_COLUMNS_FS_SAMPLERS			      1	// sampler count
+#define BC_COLUMNS_FS_STORAGE_BUFFERS	 0	// storage buffer count
+#define BC_COLUMNS_FS_UNIFORM_BUFFERS	 1	// camera
 
 /*
  * World pass: world.vert
@@ -37,7 +46,7 @@
  * World pass: world.frag
  */
 
-#define BC_WORLD_FS_TEX_MAP				        0	// sampler2D, tile ids
+#define BC_WORLD_FS_TEX_COLUMNS			     0	// sampler2D, column pass wall hits
 #define BC_WORLD_FS_TEX_TILES			       1	// sampler2DArray, layer per TileTextureId
 #define BC_WORLD_FS_SAMPLERS			        2	// sampler count
 #define BC_WORLD_FS_STORAGE_BUFFERS		  0	// storage buffer count
@@ -59,7 +68,7 @@
 #define BC_SPRITE_FS_TEX_SPRITES		     0	// sampler2DArray, layer per SpriteTextureId
 #define BC_SPRITE_FS_SAMPLERS			       1	// sampler count
 #define BC_SPRITE_FS_STORAGE_BUFFERS	  0	// storage buffer count
-#define BC_SPRITE_FS_UNIFORM_BUFFERS	  0	// uniform buffer count
+#define BC_SPRITE_FS_UNIFORM_BUFFERS	  1	// camera, for the depth view
 
 /*
  * Shared constants

@@ -17,10 +17,45 @@ static SDL_Window *window = NULL;
 static GpuDevice * gpu = NULL;
 static SDL_Renderer *renderer = NULL;
 
-// Renderer-side view of the scene-owned GPU texture.
+// Renderer-side view of the scene-owned GPU texture, or the CPU renderer's streaming texture.
 static SDL_Texture *scene_texture = NULL;
 
-bool video_init(void) {
+static bool create_gpu_renderer(void) {
+    gpu = gpu_device_create(NULL);
+    if (!gpu) return false;
+
+    // the 2D renderer shares our device, so it can composite the scene texture
+    renderer = SDL_CreateGPURenderer(gpu_device_handle(gpu), window);
+    if (!renderer) {
+        SDL_LogError(
+            SDL_LOG_CATEGORY_RENDER,
+            "Failed to create renderer: %s",
+            SDL_GetError()
+        );
+
+        return false;
+    }
+
+    return true;
+}
+
+static bool create_fallback_renderer(void) {
+    renderer = SDL_CreateRenderer(window, NULL);
+    if (!renderer) {
+        SDL_LogError(
+            SDL_LOG_CATEGORY_RENDER,
+            "Failed to create renderer: %s",
+            SDL_GetError()
+        );
+
+        return false;
+    }
+
+    SDL_Log("Renderer: CPU (presented with %s)", SDL_GetRendererName(renderer));
+    return true;
+}
+
+bool video_init(const bool force_cpu) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         SDL_LogError(
             SDL_LOG_CATEGORY_VIDEO,
@@ -47,18 +82,18 @@ bool video_init(void) {
         goto fail;
     }
 
-    gpu = gpu_device_create(NULL);
-    if (!gpu) goto fail;
+    if (force_cpu) {
+        SDL_Log("CPU renderer forced with --force-cpu");
+    } else if (!create_gpu_renderer()) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "No usable GPU, falling back to the CPU renderer");
 
-    // the 2D renderer shares our device, so it can composite the scene texture
-    renderer = SDL_CreateGPURenderer(gpu_device_handle(gpu), window);
-    if (!renderer) {
-        SDL_LogError(
-            SDL_LOG_CATEGORY_RENDER,
-            "Failed to create renderer: %s",
-            SDL_GetError()
-        );
+        if (renderer) SDL_DestroyRenderer(renderer);
+        gpu_device_destroy(gpu);
+        renderer = NULL;
+        gpu = NULL;
+    }
 
+    if (!gpu && !create_fallback_renderer()) {
         goto fail;
     }
 
@@ -122,6 +157,35 @@ bool video_set_scene_texture(SDL_GPUTexture *texture, const int width, const int
     }
 
     scene_texture = wrapped_texture;
+
+    return true;
+}
+
+bool video_create_scene_texture(const int width, const int height) {
+    if (width <= 0 || height <= 0) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot create scene texture with invalid dimensions");
+        return false;
+    }
+
+    if (!renderer) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot create scene texture before video initialization");
+        return false;
+    }
+
+    SDL_Texture *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+        width, height);
+    if (!texture) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene texture: %s", SDL_GetError());
+        return false;
+    }
+
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+
+    if (scene_texture) {
+        SDL_DestroyTexture(scene_texture);
+    }
+
+    scene_texture = texture;
 
     return true;
 }

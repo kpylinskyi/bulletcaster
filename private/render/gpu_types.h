@@ -12,9 +12,10 @@ typedef struct CameraUniforms {
     float plane_screen[4];
     float projection[4];
     Sint32 surfaces[4];
+    Sint32 debug[4];
 } CameraUniforms;
 
-_Static_assert(sizeof(CameraUniforms) == 64, "CameraUniforms must match camera.glsl std140 layout");
+_Static_assert(sizeof(CameraUniforms) == 80, "CameraUniforms must match camera.glsl std140 layout");
 
 typedef struct SpriteInstance {
     float world[4];

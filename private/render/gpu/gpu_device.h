@@ -20,7 +20,7 @@ typedef struct GpuDeviceDesc {
 
 typedef struct GpuDevice GpuDevice;
 
-GpuDevice * gpu_device_create(const GpuDeviceDesc * desc); // desc may be NULL: defaults to debug and "shaders"
+GpuDevice * gpu_device_create(const GpuDeviceDesc * desc); // desc may be NULL: defaults to debug and "shaders" next to the executable
 void gpu_device_destroy(GpuDevice * gpu); // NULL-safe; waits for the GPU to go idle before destroying
 void gpu_device_wait_idle(const GpuDevice * gpu);
 

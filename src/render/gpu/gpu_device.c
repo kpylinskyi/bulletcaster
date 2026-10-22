@@ -6,12 +6,15 @@
 
 #include <SDL3/SDL.h>
 
+#include "core/path.h"
+
 #ifdef NDEBUG
 static const bool gpu_debug_default = false;
 #else
 static const bool gpu_debug_default = true;
 #endif
 
+// relative to the executable's folder
 static const char * const gpu_shader_dir_default = "shaders";
 
 typedef struct GpuShaderTarget {
@@ -105,7 +108,14 @@ static void gpu_release_samplers(GpuDevice * gpu) {
 
 GpuDevice * gpu_device_create(const GpuDeviceDesc * desc) {
     const bool debug = desc ? desc->debug : gpu_debug_default;
-    const char * shader_dir = desc && desc->shader_dir ? desc->shader_dir : gpu_shader_dir_default;
+    char default_shader_dir[PATH_MAX_LENGTH];
+    const char * shader_dir = desc ? desc->shader_dir : NULL;
+    if (!shader_dir) {
+        if (!path_resolve(default_shader_dir, sizeof(default_shader_dir), gpu_shader_dir_default)) {
+            return NULL;
+        }
+        shader_dir = default_shader_dir;
+    }
 
     GpuDevice * gpu = SDL_calloc(1, sizeof(*gpu));
     if (!gpu) {

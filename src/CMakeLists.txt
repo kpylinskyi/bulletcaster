@@ -6,6 +6,7 @@ target_sources(BulletCaster PRIVATE
         audio/audio_effects_footstep.c
         core/clock.c
         core/metrics.c
+        core/path.c
         core/rand.c
         input/input.c
         player/player.c
@@ -16,6 +17,7 @@ target_sources(BulletCaster PRIVATE
         render/frame_view.c
         render/renderer_2d.c
         render/renderer_3d.c
+        render/raycast_fallback.c
         render/gpu/gpu_device.c
         render/gpu/gpu_resources.c
         render/gpu/passes.c

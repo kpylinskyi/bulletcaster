@@ -13,7 +13,7 @@
 
 static GpuDevice * gpu = NULL;
 
-bool passes_init(GpuDevice * gpu_device) {
+bool passes_init(GpuDevice * gpu_device, const int scene_width) {
     if (!gpu_device) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize pipeline without a GPU device");
         return false;
@@ -25,7 +25,7 @@ bool passes_init(GpuDevice * gpu_device) {
     }
 
     gpu = gpu_device;
-    if (!world_pass_init(gpu) || !sprite_pass_init(gpu)) {
+    if (!world_pass_init(gpu, scene_width) || !sprite_pass_init(gpu)) {
         passes_teardown();
         return false;
     }
@@ -45,6 +45,7 @@ SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
     const GpuDevice * gpu_device,
     const char *vertex_name, const ShaderResources vertex_resources,
     const char *fragment_name, const ShaderResources fragment_resources,
+    const SDL_GPUTextureFormat color_format,
     const SDL_GPUCompareOp depth_compare,
     const SDL_GPUTextureFormat depth_format
 ) {
@@ -57,6 +58,7 @@ SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
     SDL_GPUShader *vertex = shader_load(gpu_device, vertex_name, vertex_resources);
     SDL_GPUShader *fragment = shader_load(gpu_device, fragment_name, fragment_resources);
     SDL_GPUGraphicsPipeline *pipeline = NULL;
+    const bool has_depth = depth_format != SDL_GPU_TEXTUREFORMAT_INVALID;
 
     if (vertex && fragment) {
         pipeline = SDL_CreateGPUGraphicsPipeline(device, &(SDL_GPUGraphicsPipelineCreateInfo) {
@@ -69,16 +71,16 @@ SDL_GPUGraphicsPipeline *passes_create_graphics_pipeline(
             },
             .depth_stencil_state = {
                 .compare_op = depth_compare,
-                .enable_depth_test = true,
-                .enable_depth_write = true
+                .enable_depth_test = has_depth,
+                .enable_depth_write = has_depth
             },
             .target_info = {
                 .color_target_descriptions = &(SDL_GPUColorTargetDescription) {
-                    .format = SCENE_COLOR_FORMAT
+                    .format = color_format
                 },
                 .num_color_targets = 1,
                 .depth_stencil_format = depth_format,
-                .has_depth_stencil_target = true
+                .has_depth_stencil_target = has_depth
             }
         });
         if (!pipeline) {

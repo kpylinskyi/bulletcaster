@@ -16,7 +16,8 @@
 bool scene_init(GpuDevice * gpu, int width, int height);
 void scene_teardown(void);
 
-bool scene_render(const FrameView *view);
+// depth_view draws grayscale depth instead of color (F4)
+bool scene_render(const FrameView *view, bool depth_view);
 
 SDL_GPUTexture *scene_get_color_texture(void);
 

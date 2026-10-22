@@ -8,6 +8,7 @@
 
 #include "bindings.h"
 #include "render/gpu/passes.h"
+#include "render/gpu/scene.h"
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
 #include "render/gpu/gpu_resources.h"
@@ -37,6 +38,7 @@ bool sprite_pass_init(const GpuDevice * gpu) {
             .storage_buffers = BC_SPRITE_FS_STORAGE_BUFFERS,
             .uniform_buffers = BC_SPRITE_FS_UNIFORM_BUFFERS
         },
+        SCENE_COLOR_FORMAT,
         SDL_GPU_COMPAREOP_LESS,
         gpu_device_depth_format(gpu));
     sampler = gpu_device_sampler(gpu, GPU_SAMPLER_POINT_CLAMP);

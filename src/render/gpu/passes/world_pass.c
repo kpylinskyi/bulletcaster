@@ -11,10 +11,16 @@
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
 #include "render/gpu/gpu_resources.h"
+#include "render/gpu/scene.h"
 #include "world/world.h"
 
+// one texel per screen column, see out_hit in shaders/columns.frag
+#define COLUMN_HIT_FORMAT SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT
+
+static SDL_GPUGraphicsPipeline *column_pipeline = NULL;
 static SDL_GPUGraphicsPipeline *pipeline = NULL;
 static SDL_GPUTexture *map_texture = NULL;
+static SDL_GPUTexture *column_texture = NULL;
 static SDL_GPUSampler *sampler = NULL;
 
 static bool upload_world_map(const GpuDevice *gpu) {
@@ -59,9 +65,32 @@ static bool upload_world_map(const GpuDevice *gpu) {
     return uploaded;
 }
 
-bool world_pass_init(GpuDevice *gpu) {
+bool world_pass_init(GpuDevice *gpu, const int column_count) {
     SDL_GPUDevice *device = gpu_device_handle(gpu);
-    if (!device) return false;
+    if (!device || column_count <= 0) return false;
+
+    column_pipeline = passes_create_graphics_pipeline(gpu,
+        "world.vert", (ShaderResources) {
+            .samplers        = BC_WORLD_VS_SAMPLERS,
+            .storage_buffers = BC_WORLD_VS_STORAGE_BUFFERS,
+            .uniform_buffers = BC_WORLD_VS_UNIFORM_BUFFERS
+        },
+        "columns.frag", (ShaderResources) {
+            .samplers        = BC_COLUMNS_FS_SAMPLERS,
+            .storage_buffers = BC_COLUMNS_FS_STORAGE_BUFFERS,
+            .uniform_buffers = BC_COLUMNS_FS_UNIFORM_BUFFERS
+        },
+        COLUMN_HIT_FORMAT,
+        SDL_GPU_COMPAREOP_ALWAYS,
+        SDL_GPU_TEXTUREFORMAT_INVALID);
+
+    column_texture = gpu_texture_create(gpu, &(GpuTextureDesc) {
+        .format = COLUMN_HIT_FORMAT,
+        .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
+        .width = (Uint32) column_count,
+        .height = 1,
+        .debug_name = "wall column hits"
+    });
 
     pipeline = passes_create_graphics_pipeline(gpu,
         "world.vert", (ShaderResources) {
@@ -74,12 +103,13 @@ bool world_pass_init(GpuDevice *gpu) {
             .storage_buffers = BC_WORLD_FS_STORAGE_BUFFERS,
             .uniform_buffers = BC_WORLD_FS_UNIFORM_BUFFERS
         },
+        SCENE_COLOR_FORMAT,
         SDL_GPU_COMPAREOP_ALWAYS,
         gpu_device_depth_format(gpu));
 
     sampler = gpu_device_sampler(gpu, GPU_SAMPLER_POINT_CLAMP);
 
-    if (!pipeline || !sampler || !upload_world_map(gpu)) {
+    if (!column_pipeline || !column_texture || !pipeline || !sampler || !upload_world_map(gpu)) {
         world_pass_teardown(gpu);
         return false;
     }
@@ -88,16 +118,41 @@ bool world_pass_init(GpuDevice *gpu) {
 }
 
 void world_pass_teardown(const GpuDevice *gpu) {
+    gpu_pipeline_release(gpu, &column_pipeline);
     gpu_pipeline_release(gpu, &pipeline);
+    gpu_texture_release(gpu, &column_texture);
     gpu_texture_release(gpu, &map_texture);
     sampler = NULL;
+}
+
+bool world_pass_record_columns(SDL_GPUCommandBuffer *cmd) {
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd,
+        &(SDL_GPUColorTargetInfo) {
+            .texture = column_texture,
+            // every column is written
+            .load_op = SDL_GPU_LOADOP_DONT_CARE,
+            .store_op = SDL_GPU_STOREOP_STORE
+        },
+        1,
+        NULL);
+    if (!pass) return false;
+
+    SDL_BindGPUGraphicsPipeline(pass, column_pipeline);
+    SDL_BindGPUFragmentSamplers(pass, BC_COLUMNS_FS_TEX_MAP, &(SDL_GPUTextureSamplerBinding) {
+        .texture = map_texture,
+        .sampler = sampler
+    }, BC_COLUMNS_FS_SAMPLERS);
+    SDL_DrawGPUPrimitives(pass, BC_WORLD_VERTEX_COUNT, 1, 0, 0);
+    SDL_EndGPURenderPass(pass);
+
+    return true;
 }
 
 void world_pass_record(SDL_GPURenderPass *pass) {
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
     SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[BC_WORLD_FS_SAMPLERS]) {
-        [BC_WORLD_FS_TEX_MAP]   = { .texture = map_texture, .sampler = sampler },
-        [BC_WORLD_FS_TEX_TILES] = { .texture = texture_get_tiles(), .sampler = sampler }
+        [BC_WORLD_FS_TEX_COLUMNS] = { .texture = column_texture, .sampler = sampler },
+        [BC_WORLD_FS_TEX_TILES]   = { .texture = texture_get_tiles(), .sampler = sampler }
     }, BC_WORLD_FS_SAMPLERS);
     SDL_DrawGPUPrimitives(pass, BC_WORLD_VERTEX_COUNT, 1, 0, 0);
 }
