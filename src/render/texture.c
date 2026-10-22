@@ -11,6 +11,7 @@
 #include <SDL3/SDL.h>
 
 #include "SDL3_image/SDL_image.h"
+#include "core/path.h"
 #include "world/sprite.h"
 #include "world/tile.h"
 
@@ -50,9 +51,14 @@ static const char *sprite_path(const int id) {
     return sprite_asset_path((SpriteTextureId) id);
 }
 
-static SDL_Surface *load_surface(const char *path, const TextureArrayDesc *desc) {
-    if (!path) {
+static SDL_Surface *load_surface(const char *asset_path, const TextureArrayDesc *desc) {
+    if (!asset_path) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Texture asset path is missing");
+        return NULL;
+    }
+
+    char path[PATH_MAX_LENGTH];
+    if (!path_resolve(path, sizeof(path), asset_path)) {
         return NULL;
     }
 

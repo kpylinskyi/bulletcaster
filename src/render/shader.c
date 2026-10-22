@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "core/path.h"
+
 #ifdef GAME_SHADER_FORMAT_MSL
 // Metal reserves "main", shadercross renames the entry point
 #define SHADER_EXTENSION "msl"
@@ -22,8 +24,13 @@ SDL_GPUShader *shader_load(SDL_GPUDevice *device, const char * const name, const
         return NULL;
     }
 
-    char path[256];
-    SDL_snprintf(path, sizeof(path), "shaders/%s." SHADER_EXTENSION, name);
+    char relative[256];
+    SDL_snprintf(relative, sizeof(relative), "shaders/%s." SHADER_EXTENSION, name);
+
+    char path[PATH_MAX_LENGTH];
+    if (!path_resolve(path, sizeof(path), relative)) {
+        return NULL;
+    }
 
     size_t code_size = 0;
     void *code = SDL_LoadFile(path, &code_size);

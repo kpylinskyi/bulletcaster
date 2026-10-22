@@ -8,6 +8,7 @@
 #include <SDL3_mixer/SDL_mixer.h>
 
 #include "audio/audio_catalog.h"
+#include "core/path.h"
 
 static bool mixer_ready = false;
 static MIX_Mixer *mixer;
@@ -28,9 +29,14 @@ bool audio_init(void) {
     }
 
     for (int i = SOUND_NONE + 1; i < SOUND_COUNT; ++i) {
-        const char *path = audio_catalog_path((SoundId) i);
-        if (!path) {
+        const char *asset_path = audio_catalog_path((SoundId) i);
+        if (!asset_path) {
             SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "No asset path for sound %d", i);
+            goto fail;
+        }
+
+        char path[PATH_MAX_LENGTH];
+        if (!path_resolve(path, sizeof(path), asset_path)) {
             goto fail;
         }
 

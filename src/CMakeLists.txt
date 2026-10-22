@@ -6,6 +6,7 @@ target_sources(BulletCaster PRIVATE
         audio/audio_effects_footstep.c
         core/clock.c
         core/metrics.c
+        core/path.c
         core/rand.c
         input/input.c
         player/player.c
