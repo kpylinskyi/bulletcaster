@@ -1,4 +1,5 @@
 #include "render/metrics_overlay.h"
+#include "render/raycast.h"
 #include "render/video.h"
 #include "core/metrics.h"
 
@@ -13,4 +14,8 @@ void metrics_overlay_draw(void) {
     video_debug_text("render  %6.2f ms", m->section_ms[METRICS_SECTION_RENDER]);
     video_debug_text("present %6.2f ms", m->section_ms[METRICS_SECTION_PRESENT]);
     video_debug_text("res     %dx%d", video_get_width(), video_get_height());
+
+    if (raycast_get_depth_view()) {
+        video_debug_text("depth view ON (F4)");
+    }
 }

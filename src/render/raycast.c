@@ -370,6 +370,10 @@ void raycast_set_depth_view(const bool enabled) {
     depth_view = enabled;
 }
 
+bool raycast_get_depth_view(void) {
+    return depth_view;
+}
+
 void raycast_render(void) {
     SDL_GPUDevice *device = video_internal_get_device();
     if (!device || !column_pipeline || !world_pipeline) return;
