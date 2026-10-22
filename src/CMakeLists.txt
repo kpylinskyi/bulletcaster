@@ -13,6 +13,7 @@ target_sources(BulletCaster PRIVATE
         player/player_view.c
         render/metrics_overlay.c
         render/raycast.c
+        render/raycast_fallback.c
         render/shader.c
         render/texture.c
         render/video.c

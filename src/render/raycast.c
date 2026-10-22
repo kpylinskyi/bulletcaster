@@ -8,6 +8,7 @@
 
 #include "render/raycast.h"
 
+#include "render/raycast_fallback.h"
 #include "render/shader.h"
 #include "render/texture.h"
 #include "render/texture_internal.h"
@@ -19,7 +20,8 @@
 // walls are ray cast once per column in shaders/columns.frag, then
 // walls, floor and ceiling are shaded per pixel in shaders/world.frag;
 // sprites are projected billboards in shaders/sprite.vert;
-// this file only feeds them the camera and the world
+// this file only feeds them the camera and the world.
+// Without a GPU device render/raycast_fallback.c draws the same picture instead.
 
 // depth is linear distance / far plane, anything further is clamped to the far plane
 static const float raycast_depth_far = 256.0f;
@@ -212,8 +214,7 @@ static bool create_sprite_buffers(SDL_GPUDevice *device) {
 bool raycast_init(void) {
     SDL_GPUDevice *device = video_internal_get_device();
     if (!device) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize raycaster without a GPU device");
-        return false;
+        return raycast_fallback_init();
     }
 
     const SDL_GPUTextureFormat depth_format = video_internal_get_scene_depth_format();
@@ -252,6 +253,8 @@ bool raycast_init(void) {
 }
 
 void raycast_teardown(void) {
+    raycast_fallback_teardown();
+
     SDL_GPUDevice *device = video_internal_get_device();
 
     if (device) {
@@ -374,9 +377,8 @@ bool raycast_get_depth_view(void) {
     return depth_view;
 }
 
-void raycast_render(void) {
-    SDL_GPUDevice *device = video_internal_get_device();
-    if (!device || !column_pipeline || !world_pipeline) return;
+static void raycast_render_gpu(SDL_GPUDevice *device) {
+    if (!column_pipeline || !world_pipeline) return;
 
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(device);
     if (!cmd) {
@@ -445,6 +447,16 @@ void raycast_render(void) {
 
     SDL_EndGPURenderPass(pass);
     SDL_SubmitGPUCommandBuffer(cmd);
+}
+
+void raycast_render(void) {
+    SDL_GPUDevice *device = video_internal_get_device();
+
+    if (device) {
+        raycast_render_gpu(device);
+    } else {
+        raycast_fallback_render(raycast_ceiling_tile, raycast_floor_tile, depth_view);
+    }
 
     video_set_view_transform(player_get_tilt_offset(), player_get_shear_offset());
 }

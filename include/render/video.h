@@ -9,7 +9,9 @@
 
 #include <SDL3/SDL_stdinc.h>
 
-bool video_init(void);
+// force_cpu skips the GPU and uses the CPU renderer, which is also the fallback
+// when no GPU device can be created
+bool video_init(bool force_cpu);
 void video_teardown(void);
 
 void video_set_mouse_relative_mode(bool enabled);

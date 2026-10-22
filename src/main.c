@@ -17,8 +17,12 @@
 static bool relative_mouse_enabled = true;
 
 int main(const int argc, char* argv[]) {
-    (void) argc;
-    (void) argv;
+    bool force_cpu = false;
+    for (int i = 1; i < argc; ++i) {
+        if (SDL_strcmp(argv[i], "--force-cpu") == 0) {
+            force_cpu = true;
+        }
+    }
 
     int exit_code = EXIT_FAILURE;
 
@@ -27,7 +31,7 @@ int main(const int argc, char* argv[]) {
     rand_seed();
 
     if (!audio_init()) goto cleanup;
-    if (!video_init()) goto cleanup;
+    if (!video_init(force_cpu)) goto cleanup;
     if (!texture_init()) goto cleanup;
     if (!raycast_init()) goto cleanup;
     if (!input_init()) goto cleanup;

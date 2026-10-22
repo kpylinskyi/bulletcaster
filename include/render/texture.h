@@ -14,7 +14,7 @@
 #define SPRITE_TEXTURE_MAX_WIDTH  64
 #define SPRITE_TEXTURE_MAX_HEIGHT 64
 
-// requires video_init: textures are uploaded to the GPU
+// requires video_init: textures are uploaded to the GPU when there is one
 bool texture_init(void);
 void texture_teardown(void);
 
