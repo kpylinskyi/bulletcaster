@@ -8,18 +8,23 @@
 #include "input/input.h"
 #include "player/player.h"
 #include "core/rand.h"
-#include "render/metrics_overlay.h"
-#include "render/raycast.h"
+#include "render/overlay/metrics_overlay.h"
+#include "render/frame.h"
+#include "render/frame_view.h"
+#include "render/renderer_2d.h"
+#include "render/renderer_3d.h"
 #include "render/video.h"
-#include "render/video_effects.h"
-#include "render/texture.h"
 #include "audio/audio.h"
 
 static bool relative_mouse_enabled = true;
 
 int main(const int argc, char* argv[]) {
-    (void) argc;
-    (void) argv;
+    bool force_cpu = false;
+    for (int i = 1; i < argc; ++i) {
+        if (SDL_strcmp(argv[i], "--force-cpu") == 0) {
+            force_cpu = true;
+        }
+    }
 
     int exit_code = EXIT_FAILURE;
 
@@ -28,9 +33,9 @@ int main(const int argc, char* argv[]) {
     rand_seed();
 
     if (!audio_init()) goto cleanup;
-    if (!video_init()) goto cleanup;
-    if (!video_effects_init()) goto cleanup;
-    if (!texture_init()) goto cleanup;
+    if (!video_init(force_cpu)) goto cleanup;
+    if (!renderer_3d_init()) goto cleanup;
+    if (!renderer_2d_init()) goto cleanup;
     if (!input_init()) goto cleanup;
     if (!player_init()) goto cleanup;
 
@@ -57,16 +62,18 @@ int main(const int argc, char* argv[]) {
             player_update(dt);
             metrics_section_end(METRICS_SECTION_UPDATE);
 
-            metrics_section_begin(METRICS_SECTION_RENDER);
-            raycast_render();
-            metrics_section_end(METRICS_SECTION_RENDER);
+            metrics_section_begin(METRICS_SECTION_SUBMIT);
+            const FrameView view = frame_view_build();
+            renderer_3d_set_depth_view(input_show_depth());
+            const bool frame_ready = renderer_3d_render(&view);
+            metrics_section_end(METRICS_SECTION_SUBMIT);
 
-            if (input_show_metrics()) {
+            if (frame_ready && input_show_metrics()) {
                 metrics_overlay_draw();
             }
 
             metrics_section_begin(METRICS_SECTION_PRESENT);
-            video_present();
+            frame_present(&view);
             metrics_section_end(METRICS_SECTION_PRESENT);
         }
     }
@@ -74,8 +81,8 @@ int main(const int argc, char* argv[]) {
     exit_code = EXIT_SUCCESS;
 
 cleanup:
-    texture_teardown();
-    video_effects_teardown();
+    renderer_2d_teardown();
+    renderer_3d_teardown();
     video_teardown();
     audio_teardown();
     SDL_Quit();

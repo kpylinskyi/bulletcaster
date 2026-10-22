@@ -3,27 +3,59 @@
 //
 
 #include "render/video.h"
-#include "render/framebuffer.h"
-#include "render/framebuffer_internal.h"
+#include "render/video_internal.h"
+#include "render/gpu/gpu_device.h"
 
 #include <SDL3/SDL.h>
 
-static SDL_Window *window = NULL;
-static SDL_Renderer *renderer = NULL;
-static SDL_Texture *texture = NULL;
-
 enum {
-    DEBUG_TEXT_MAX_LINES = 16,
-    DEBUG_TEXT_MAX_CHARS = 64
+    VIDEO_WIDTH = 1920,
+    VIDEO_HEIGHT = 1280
 };
 
-static const float debug_text_scale = 3.0f;
-static const float debug_text_padding = 4.0f;
+static SDL_Window *window = NULL;
+static GpuDevice * gpu = NULL;
+static SDL_Renderer *renderer = NULL;
 
-static char debug_text_lines[DEBUG_TEXT_MAX_LINES][DEBUG_TEXT_MAX_CHARS];
-static int debug_text_line_count = 0;
+// Renderer-side view of the scene-owned GPU texture, or the CPU renderer's streaming texture.
+static SDL_Texture *scene_texture = NULL;
 
-bool video_init(void) {
+static bool create_gpu_renderer(void) {
+    gpu = gpu_device_create(NULL);
+    if (!gpu) return false;
+
+    // the 2D renderer shares our device, so it can composite the scene texture
+    renderer = SDL_CreateGPURenderer(gpu_device_handle(gpu), window);
+    if (!renderer) {
+        SDL_LogError(
+            SDL_LOG_CATEGORY_RENDER,
+            "Failed to create renderer: %s",
+            SDL_GetError()
+        );
+
+        return false;
+    }
+
+    return true;
+}
+
+static bool create_fallback_renderer(void) {
+    renderer = SDL_CreateRenderer(window, NULL);
+    if (!renderer) {
+        SDL_LogError(
+            SDL_LOG_CATEGORY_RENDER,
+            "Failed to create renderer: %s",
+            SDL_GetError()
+        );
+
+        return false;
+    }
+
+    SDL_Log("Renderer: CPU (presented with %s)", SDL_GetRendererName(renderer));
+    return true;
+}
+
+bool video_init(const bool force_cpu) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         SDL_LogError(
             SDL_LOG_CATEGORY_VIDEO,
@@ -36,8 +68,8 @@ bool video_init(void) {
 
     window = SDL_CreateWindow(
         "Bullet Caster",
-        FRAMEBUFFER_WIDTH,
-        FRAMEBUFFER_HEIGHT,
+        VIDEO_WIDTH,
+        VIDEO_HEIGHT,
         SDL_WINDOW_RESIZABLE
     );
     if (!window) {
@@ -50,44 +82,29 @@ bool video_init(void) {
         goto fail;
     }
 
-    renderer = SDL_CreateRenderer(window, NULL);
-    if (!renderer) {
-        SDL_LogError(
-            SDL_LOG_CATEGORY_RENDER,
-            "Failed to create renderer: %s",
-            SDL_GetError()
-        );
+    if (force_cpu) {
+        SDL_Log("CPU renderer forced with --force-cpu");
+    } else if (!create_gpu_renderer()) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "No usable GPU, falling back to the CPU renderer");
 
+        if (renderer) SDL_DestroyRenderer(renderer);
+        gpu_device_destroy(gpu);
+        renderer = NULL;
+        gpu = NULL;
+    }
+
+    if (!gpu && !create_fallback_renderer()) {
         goto fail;
     }
+
+    SDL_SetRenderVSync(renderer, SDL_RENDERER_VSYNC_DISABLED);
 
     SDL_SetRenderLogicalPresentation(
         renderer,
-        FRAMEBUFFER_WIDTH,
-        FRAMEBUFFER_HEIGHT,
+        VIDEO_WIDTH,
+        VIDEO_HEIGHT,
         SDL_LOGICAL_PRESENTATION_LETTERBOX
     );
-
-    if (!framebuffer_init()) {
-        goto fail;
-    }
-
-    texture = SDL_CreateTexture(
-        renderer,
-        SDL_PIXELFORMAT_RGBA8888,
-        SDL_TEXTUREACCESS_STREAMING,
-        FRAMEBUFFER_WIDTH,
-        FRAMEBUFFER_HEIGHT
-    );
-    if (!texture) {
-        SDL_LogError(
-            SDL_LOG_CATEGORY_RENDER,
-            "Failed to create texture: %s",
-            SDL_GetError()
-        );
-
-        goto fail;
-    }
 
     return true;
 
@@ -103,118 +120,115 @@ void video_set_mouse_relative_mode(const bool enabled) {
     }
 }
 
-void video_clear(void) {
-    framebuffer_clear();
-}
-
-void video_draw_point(const int x_pos, const int y_pos, const uint32_t color) {
-    framebuffer_set_pixel(x_pos, y_pos, color);
-}
-
-void video_draw_vline(const int x_pos, const int y_start, const int y_end, const uint32_t color) {
-    framebuffer_set_vertical_line(x_pos, y_start, y_end, color);
-}
-
-void video_draw_rect(const int x_pos, const int y_pos, const int width, const int height, const uint32_t color) {
-    if (width <= 0 || height <= 0) return;
-
-    for (int x = x_pos; x < x_pos + width; ++x) {
-        video_draw_vline(x, y_pos, y_pos + height - 1, color);
-    }
-}
-
-void video_debug_text(const char *fmt, ...) {
-    if (debug_text_line_count >= DEBUG_TEXT_MAX_LINES) return;
-
-    va_list args;
-    va_start(args, fmt);
-    SDL_vsnprintf(debug_text_lines[debug_text_line_count], DEBUG_TEXT_MAX_CHARS, fmt, args);
-    va_end(args);
-
-    debug_text_line_count++;
-}
-
-static void video_render_debug_text(void) {
-    if (debug_text_line_count == 0) return;
-
-    const float line_height = (float) SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE + 2.0f;
-
-    size_t longest = 0;
-    for (int i = 0; i < debug_text_line_count; ++i) {
-        const size_t len = SDL_strlen(debug_text_lines[i]);
-        if (len > longest) longest = len;
+bool video_set_scene_texture(SDL_GPUTexture *texture, const int width, const int height) {
+    if (!texture || width <= 0 || height <= 0) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot wrap scene texture with invalid texture or dimensions");
+        return false;
     }
 
-    SDL_SetRenderScale(renderer, debug_text_scale, debug_text_scale);
-
-    const SDL_FRect background = {
-        0.0f,
-        0.0f,
-        (float) longest * (float) SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE + debug_text_padding * 2.0f,
-        (float) debug_text_line_count * line_height + debug_text_padding * 2.0f
-    };
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 160);
-    SDL_RenderFillRect(renderer, &background);
-
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    for (int i = 0; i < debug_text_line_count; ++i) {
-        SDL_RenderDebugText(
-            renderer,
-            debug_text_padding,
-            debug_text_padding + (float) i * line_height,
-            debug_text_lines[i]
-        );
+    if (!renderer) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot wrap scene texture before video initialization");
+        return false;
     }
 
-    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
-    debug_text_line_count = 0;
+    const SDL_PropertiesID props = SDL_CreateProperties();
+    if (!props) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene texture properties: %s", SDL_GetError());
+        return false;
+    }
+
+    const bool properties_set = SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, texture)
+        && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32)
+        && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, width)
+        && SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, height);
+
+    SDL_Texture *wrapped_texture = properties_set ? SDL_CreateTextureWithProperties(renderer, props) : NULL;
+    SDL_DestroyProperties(props);
+
+    if (!wrapped_texture) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to wrap scene target: %s", SDL_GetError());
+        return false;
+    }
+
+    SDL_SetTextureBlendMode(wrapped_texture, SDL_BLENDMODE_NONE);
+
+    if (scene_texture) {
+        SDL_DestroyTexture(scene_texture);
+    }
+
+    scene_texture = wrapped_texture;
+
+    return true;
 }
 
-void video_present(void) {
-    uint32_t *pixels = framebuffer_internal_get_pixels();
-    if (!texture || !renderer || !pixels) return;
+bool video_create_scene_texture(const int width, const int height) {
+    if (width <= 0 || height <= 0) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot create scene texture with invalid dimensions");
+        return false;
+    }
 
-    SDL_UpdateTexture(
-        texture,
-        NULL,
-        pixels,
-        FRAMEBUFFER_WIDTH * (int)sizeof(*pixels)
-    );
+    if (!renderer) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot create scene texture before video initialization");
+        return false;
+    }
 
-    SDL_SetRenderDrawColor(renderer, 111, 111, 111, 255);
-    SDL_RenderClear(renderer);
-    SDL_RenderTexture(renderer, texture, NULL, NULL);
-    video_render_debug_text();
+    SDL_Texture *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+        width, height);
+    if (!texture) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create scene texture: %s", SDL_GetError());
+        return false;
+    }
 
-    SDL_RenderPresent(renderer);
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+
+    if (scene_texture) {
+        SDL_DestroyTexture(scene_texture);
+    }
+
+    scene_texture = texture;
+
+    return true;
+}
+
+void video_destroy_scene_texture(void) {
+    if (scene_texture) {
+        SDL_DestroyTexture(scene_texture);
+        scene_texture = NULL;
+    }
 }
 
 void video_teardown(void) {
     video_set_mouse_relative_mode(false);
 
-    if ( texture )
-        SDL_DestroyTexture(texture);
-
-    if ( renderer )
-        SDL_DestroyRenderer(renderer);
-
-    if ( window )
-        SDL_DestroyWindow(window);
-
-    framebuffer_teardown();
+    gpu_device_wait_idle(gpu);
+    video_destroy_scene_texture();
+    if (renderer) SDL_DestroyRenderer(renderer);
+    gpu_device_destroy(gpu);
+    if (window) SDL_DestroyWindow(window);
 
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 
-    texture = NULL;
     renderer = NULL;
+    gpu = NULL;
     window = NULL;
 }
 
+GpuDevice * video_internal_get_gpu(void) {
+    return gpu;
+}
+
+SDL_Renderer *video_internal_get_renderer(void) {
+    return renderer;
+}
+
+SDL_Texture *video_internal_get_scene_texture(void) {
+    return scene_texture;
+}
+
 int video_get_width(void) {
-    return FRAMEBUFFER_WIDTH;
+    return VIDEO_WIDTH;
 }
 
 int video_get_height(void) {
-    return FRAMEBUFFER_HEIGHT;
+    return VIDEO_HEIGHT;
 }
