@@ -18,6 +18,8 @@ static const float raycast_depth_far = 256.0f;
 static const TileTextureId raycast_ceiling_tile = TILE_BLUE_BRICK_LIGHT;
 static const TileTextureId raycast_floor_tile = TILE_ROCK_DARK;
 
+static const SDL_GPUTextureFormat scene_color_format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+
 static GpuDevice * gpu = NULL;
 static SDL_GPUTexture *color_texture = NULL;
 static SDL_GPUTexture *depth_texture = NULL;
@@ -81,7 +83,7 @@ bool scene_init(GpuDevice * gpu_device, const int width, const int height) {
     gpu = gpu_device;
 
     color_texture = gpu_texture_create(gpu, &(GpuTextureDesc) {
-        .format = SCENE_COLOR_FORMAT,
+        .format = scene_color_format,
         .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
         .width = (Uint32) width,
         .height = (Uint32) height,
@@ -100,6 +102,13 @@ bool scene_init(GpuDevice * gpu_device, const int width, const int height) {
     }
 
     return true;
+}
+
+PassTargetFormats scene_get_target_formats(void) {
+    return (PassTargetFormats) {
+        .color = scene_color_format,
+        .depth = gpu_device_depth_format(gpu)   // INVALID before scene_init
+    };
 }
 
 void scene_teardown(void) {

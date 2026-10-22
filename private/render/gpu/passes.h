@@ -9,8 +9,14 @@
 
 #include "render/gpu/gpu_device.h"
 
+// formats of the targets a pass draws into; pipelines must match them exactly
+typedef struct PassTargetFormats {
+    SDL_GPUTextureFormat color;
+    SDL_GPUTextureFormat depth;     // INVALID when the pass has no depth target
+} PassTargetFormats;
+
 // scene_width: one wall ray is cast per column of the scene
-bool passes_init(GpuDevice * gpu, int scene_width);
+bool passes_init(GpuDevice * gpu, int scene_width, const PassTargetFormats * scene_targets);
 void passes_teardown(void);
 
 #endif //BULLETCASTER_PASSES_H

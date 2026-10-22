@@ -9,9 +9,8 @@
 #include <SDL3/SDL_gpu.h>
 
 #include "render/gpu/gpu_device.h"
+#include "render/gpu/passes.h"
 #include "render/frame_view.h"
-
-#define SCENE_COLOR_FORMAT SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM
 
 bool scene_init(GpuDevice * gpu, int width, int height);
 void scene_teardown(void);
@@ -20,5 +19,7 @@ void scene_teardown(void);
 bool scene_render(const FrameView *view, bool depth_view);
 
 SDL_GPUTexture *scene_get_color_texture(void);
+// formats of the scene color and depth targets, for the passes that draw into them
+PassTargetFormats scene_get_target_formats(void);
 
 #endif //BULLETCASTER_SCENE_H

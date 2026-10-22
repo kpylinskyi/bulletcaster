@@ -9,9 +9,10 @@
 #include <SDL3/SDL_gpu.h>
 
 #include "render/gpu/gpu_device.h"
+#include "render/gpu/passes.h"
 
 // column_count: width of the scene, one wall ray per column
-bool world_pass_init(GpuDevice *gpu, int column_count);
+bool world_pass_init(const GpuDevice * gpu, int column_count, const PassTargetFormats * targets);
 void world_pass_teardown(const GpuDevice *gpu);
 
 // casts the wall rays into the column texture in a render pass of its own;

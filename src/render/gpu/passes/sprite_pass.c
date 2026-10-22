@@ -8,7 +8,6 @@
 
 #include "bindings.h"
 #include "render/gpu/gpu_pipeline.h"
-#include "render/gpu/scene.h"
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
 #include "render/gpu/gpu_resources.h"
@@ -39,17 +38,17 @@ static SDL_GPUTransferBuffer *instance_transfer = NULL;
 static SDL_GPUSampler *sampler = NULL;
 static int instance_capacity = 0;
 
-bool sprite_pass_init(const GpuDevice * gpu) {
+bool sprite_pass_init(const GpuDevice * gpu, const PassTargetFormats * targets) {
     SDL_GPUDevice * device = gpu_device_handle(gpu);
-    if (!device) return false;
+    if (!device || !targets) return false;
 
     // transparent texels are discarded in the shader, so sprites stay opaque and write depth
     pipeline = gpu_pipeline_create(gpu, &(GpuGraphicsPipelineDesc) {
         .vertex = &sprite_vs,
         .fragment = &sprite_fs,
         .cull = SDL_GPU_CULLMODE_NONE,
-        .color_format = SCENE_COLOR_FORMAT,
-        .depth_format = gpu_device_depth_format(gpu),
+        .color_format = targets->color,
+        .depth_format = targets->depth,
         .depth = { .test = true, .write = true, .compare = SDL_GPU_COMPAREOP_LESS },
         .debug_name = "sprites"
     });

@@ -11,9 +11,9 @@
 
 static GpuDevice * gpu = NULL;
 
-bool passes_init(GpuDevice * gpu_device, const int scene_width) {
-    if (!gpu_device) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize pipeline without a GPU device");
+bool passes_init(GpuDevice * gpu_device, const int scene_width, const PassTargetFormats * scene_targets) {
+    if (!gpu_device || !scene_targets) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize pipeline without a GPU device or scene targets");
         return false;
     }
 
@@ -23,7 +23,7 @@ bool passes_init(GpuDevice * gpu_device, const int scene_width) {
     }
 
     gpu = gpu_device;
-    if (!world_pass_init(gpu, scene_width) || !sprite_pass_init(gpu)) {
+    if (!world_pass_init(gpu, scene_width, scene_targets) || !sprite_pass_init(gpu, scene_targets)) {
         passes_teardown();
         return false;
     }

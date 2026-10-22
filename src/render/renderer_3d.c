@@ -43,7 +43,9 @@ bool renderer_3d_init(void) {
         return false;
     }
 
-    if (!passes_init(gpu, scene_width)) {
+    // passes draw into the scene targets, so their pipelines take the scene's formats
+    const PassTargetFormats scene_targets = scene_get_target_formats();
+    if (!passes_init(gpu, scene_width, &scene_targets)) {
         renderer_3d_teardown();
         return false;
     }

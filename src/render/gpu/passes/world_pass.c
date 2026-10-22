@@ -11,7 +11,6 @@
 #include "render/gpu/texture.h"
 #include "render/gpu/gpu.h"
 #include "render/gpu/gpu_resources.h"
-#include "render/gpu/scene.h"
 #include "world/world.h"
 
 // one texel per screen column, see out_hit in shaders/columns.frag
@@ -90,9 +89,9 @@ static bool upload_world_map(const GpuDevice *gpu) {
     return uploaded;
 }
 
-bool world_pass_init(GpuDevice *gpu, const int column_count) {
+bool world_pass_init(const GpuDevice * gpu, const int column_count, const PassTargetFormats * targets) {
     SDL_GPUDevice *device = gpu_device_handle(gpu);
-    if (!device || column_count <= 0) return false;
+    if (!device || column_count <= 0 || !targets) return false;
 
     // its own render pass with no depth target
     column_pipeline = gpu_pipeline_create(gpu, &(GpuGraphicsPipelineDesc) {
@@ -116,8 +115,8 @@ bool world_pass_init(GpuDevice *gpu, const int column_count) {
         .vertex = &world_vs,
         .fragment = &world_fs,
         .cull = SDL_GPU_CULLMODE_NONE,
-        .color_format = SCENE_COLOR_FORMAT,
-        .depth_format = gpu_device_depth_format(gpu),
+        .color_format = targets->color,
+        .depth_format = targets->depth,
         .depth = { .test = true, .write = true, .compare = SDL_GPU_COMPAREOP_ALWAYS },
         .debug_name = "world"
     });
