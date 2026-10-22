@@ -99,6 +99,7 @@ bool world_pass_init(const GpuDevice * gpu, const int column_count, const PassTa
         .fragment = &columns_fs,
         .cull = SDL_GPU_CULLMODE_NONE,
         .color_format = COLUMN_HIT_FORMAT,
+        .blend = { .enable_blend = false },     // opaque: the texels are wall-hit data, not colours
         .debug_name = "wall columns"
     });
 
@@ -116,6 +117,7 @@ bool world_pass_init(const GpuDevice * gpu, const int column_count, const PassTa
         .fragment = &world_fs,
         .cull = SDL_GPU_CULLMODE_NONE,
         .color_format = targets->color,
+        .blend = { .enable_blend = false },     // opaque
         .depth_format = targets->depth,
         .depth = { .test = true, .write = true, .compare = SDL_GPU_COMPAREOP_ALWAYS },
         .debug_name = "world"

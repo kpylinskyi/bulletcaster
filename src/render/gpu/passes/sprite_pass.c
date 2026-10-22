@@ -48,6 +48,7 @@ bool sprite_pass_init(const GpuDevice * gpu, const PassTargetFormats * targets) 
         .fragment = &sprite_fs,
         .cull = SDL_GPU_CULLMODE_NONE,
         .color_format = targets->color,
+        .blend = { .enable_blend = false },     // opaque
         .depth_format = targets->depth,
         .depth = { .test = true, .write = true, .compare = SDL_GPU_COMPAREOP_LESS },
         .debug_name = "sprites"
