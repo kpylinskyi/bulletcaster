@@ -7,7 +7,7 @@
 
 #include <stdbool.h>
 
-#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_gpu.h>
 
 // force_cpu skips the GPU and uses the CPU renderer, which is also the fallback
 // when no GPU device can be created
@@ -16,13 +16,11 @@ void video_teardown(void);
 
 void video_set_mouse_relative_mode(bool enabled);
 
-// camera roll and horizontal shear applied to the scene when it is presented
-void video_set_view_transform(double roll_angle, double shear_amount);
-
-void video_present(void);
-
-// queues a line of debug text, drawn on top of the frame by the next video_present
-void video_debug_text(SDL_PRINTF_FORMAT_STRING const char *fmt, ...) SDL_PRINTF_VARARG_FUNC(1);
+// GPU renderer: wraps the scene-owned GPU texture
+bool video_set_scene_texture(SDL_GPUTexture *texture, int width, int height);
+// CPU renderer: a streaming RGBA32 texture, filled with SDL_UpdateTexture
+bool video_create_scene_texture(int width, int height);
+void video_destroy_scene_texture(void);
 
 int video_get_width(void);
 int video_get_height(void);

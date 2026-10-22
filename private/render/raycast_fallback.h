@@ -3,13 +3,14 @@
 
 #include <stdbool.h>
 
-#include "world/tile.h"
+#include "render/frame_view.h"
 
-// software fallback for render/raycast.c when there is no GPU device;
-// draws into video_internal_get_scene_pixels()
-bool raycast_fallback_init(void);
+// software fallback for renderer_3d when there is no GPU device;
+// draws into its own framebuffer and streams it into the video scene texture
+bool raycast_fallback_init(int width, int height);
 void raycast_fallback_teardown(void);
 
-void raycast_fallback_render(TileTextureId ceiling_tile, TileTextureId floor_tile, bool depth_view);
+// depth_view draws grayscale depth instead of color (F4)
+bool raycast_fallback_render(const FrameView *view, bool depth_view);
 
 #endif //BULLETCASTER_RAYCAST_FALLBACK_H

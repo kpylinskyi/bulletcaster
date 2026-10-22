@@ -6,19 +6,24 @@
 #define BULLETCASTER_TEXTURE_H
 
 #include <stdbool.h>
+#include <SDL3/SDL_gpu.h>
 
+#include "render/gpu/gpu_device.h"
 #include "world/sprite.h"
-#include "world/tile.h"
 
 // sprites are packed into layers of this size, smaller ones use the top-left corner
 #define SPRITE_TEXTURE_MAX_WIDTH  64
 #define SPRITE_TEXTURE_MAX_HEIGHT 64
 
-// requires video_init: textures are uploaded to the GPU when there is one
-bool texture_init(void);
+// loads tile and sprite arrays and uploads them to the GPU
+bool texture_init(GpuDevice *gpu);
 void texture_teardown(void);
 
 int texture_get_sprite_width(SpriteTextureId id);
 int texture_get_sprite_height(SpriteTextureId id);
+
+// 2D array textures, one layer per TileTextureId / SpriteTextureId
+SDL_GPUTexture *texture_get_tiles(void);
+SDL_GPUTexture *texture_get_sprites(void);
 
 #endif //BULLETCASTER_TEXTURE_H

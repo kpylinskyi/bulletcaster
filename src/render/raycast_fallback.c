@@ -5,14 +5,14 @@
 
 #include <SDL3/SDL.h>
 
-#include "render/texture.h"
-#include "render/texture_internal.h"
-#include "render/video.h"
+#include "SDL3_image/SDL_image.h"
 #include "render/video_internal.h"
-#include "player/player.h"
+#include "world/sprite.h"
+#include "world/tile.h"
 #include "world/world.h"
 #include "core/algutil.h"
 #include "core/mathutil.h"
+#include "core/path.h"
 
 // the same picture as shaders/columns.frag, world.frag and sprite.frag, one pixel at a time
 
@@ -20,6 +20,13 @@
 
 // distance in tiles where the depth view fades to black, must match shaders/camera.glsl
 static const double depth_view_range = 24.0;
+
+// must match the GPU scene, render/gpu/scene.c
+static const TileTextureId ceiling_tile = TILE_BLUE_BRICK_LIGHT;
+static const TileTextureId floor_tile = TILE_ROCK_DARK;
+
+// magenta color represents missing texture (R, G, B, A bytes)
+static const Uint8 texture_missing_color[4] = {0xFF, 0x00, 0xCD, 0xFF};
 
 typedef struct {
     double pos_x, pos_y;
@@ -29,7 +36,6 @@ typedef struct {
     int screen_width, screen_height;
     double focal_length;
     int horizon_y;
-    Uint32 *pixels;
 } RenderContext;
 
 typedef struct {
@@ -38,6 +44,16 @@ typedef struct {
     bool side;
     double distance;
 } WallHit;
+
+// SDL_PIXELFORMAT_RGBA32, streamed into the video scene texture every frame
+static Uint32 *pixels = NULL;
+static int pixels_width = 0;
+static int pixels_height = 0;
+
+// RGBA32 surfaces, NULL where an id has no texture
+static SDL_Surface *tile_surfaces[TILE_COUNT] = {0};
+static SDL_Surface *sprite_surfaces[SPRITE_COUNT] = {0};
+static Uint32 missing_color = 0;
 
 // per column wall distance, for sprite occlusion
 static double *z_buffer = NULL;
@@ -49,40 +65,106 @@ static Uint32 alpha_mask = 0;
 // each color channel's top six bits, shifted down two: color * 3/4 is color - ((color >> 2) & mask)
 static Uint32 quarter_mask = 0;
 
-bool raycast_fallback_init(void) {
+static SDL_Surface *load_surface(const char *asset_path) {
+    char path[PATH_MAX_LENGTH];
+    if (!asset_path || !path_resolve(path, sizeof(path), asset_path)) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Texture asset path is missing");
+        return NULL;
+    }
+
+    SDL_Surface *surface = IMG_Load(path);
+    if (!surface) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to load texture '%s': %s", path, SDL_GetError());
+        return NULL;
+    }
+
+    SDL_Surface *converted = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
+    SDL_DestroySurface(surface);
+    if (!converted) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to convert '%s': %s", path, SDL_GetError());
+    }
+
+    return converted;
+}
+
+static bool load_textures(void) {
+    for (int id = TILE_NONE + 1; id < TILE_COUNT; ++id) {
+        tile_surfaces[id] = load_surface(tile_asset_path((TileTextureId) id));
+        if (!tile_surfaces[id]) return false;
+
+        if (tile_surfaces[id]->w != TILE_TEXTURE_WIDTH || tile_surfaces[id]->h != TILE_TEXTURE_HEIGHT) {
+            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Tile texture %d is %dx%d, expected %dx%d", id,
+                tile_surfaces[id]->w, tile_surfaces[id]->h, TILE_TEXTURE_WIDTH, TILE_TEXTURE_HEIGHT);
+            return false;
+        }
+    }
+
+    for (int id = SPRITE_NONE + 1; id < SPRITE_COUNT; ++id) {
+        sprite_surfaces[id] = load_surface(sprite_asset_path((SpriteTextureId) id));
+        if (!sprite_surfaces[id]) return false;
+    }
+
+    return true;
+}
+
+bool raycast_fallback_init(const int width, const int height) {
     const SDL_PixelFormatDetails *format = SDL_GetPixelFormatDetails(SDL_PIXELFORMAT_RGBA32);
-    if (!format) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to query pixel format: %s", SDL_GetError());
+    if (!format || width <= 0 || height <= 0) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot initialize the CPU raycaster: %s", SDL_GetError());
         return false;
     }
 
     alpha_mask = format->Amask;
     quarter_mask = 0x3F3F3F3Fu & ~alpha_mask;
+    SDL_memcpy(&missing_color, texture_missing_color, sizeof(missing_color));
 
+    pixels_width = width;
+    pixels_height = height;
     sprite_capacity = world_get_sprites_count();
 
-    z_buffer = SDL_malloc((size_t) video_get_width() * sizeof(*z_buffer));
+    pixels = SDL_malloc((size_t) width * (size_t) height * sizeof(*pixels));
+    z_buffer = SDL_malloc((size_t) width * sizeof(*z_buffer));
     sprite_order = SDL_malloc((size_t) SDL_max(sprite_capacity, 1) * sizeof(*sprite_order));
     sprite_distance = SDL_malloc((size_t) SDL_max(sprite_capacity, 1) * sizeof(*sprite_distance));
 
-    if (!z_buffer || !sprite_order || !sprite_distance) {
+    if (!pixels || !z_buffer || !sprite_order || !sprite_distance) {
         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to allocate CPU raycaster buffers");
         raycast_fallback_teardown();
         return false;
     }
 
-    SDL_Log("Renderer: CPU raycaster");
+    if (!load_textures()) {
+        raycast_fallback_teardown();
+        return false;
+    }
+
+    SDL_Log("Renderer: CPU raycaster, loaded %d tile textures and %d sprite textures",
+        TILE_COUNT - 1, SPRITE_COUNT - 1);
     return true;
 }
 
 void raycast_fallback_teardown(void) {
+    for (int id = 0; id < TILE_COUNT; ++id) {
+        SDL_DestroySurface(tile_surfaces[id]);
+        tile_surfaces[id] = NULL;
+    }
+
+    for (int id = 0; id < SPRITE_COUNT; ++id) {
+        SDL_DestroySurface(sprite_surfaces[id]);
+        sprite_surfaces[id] = NULL;
+    }
+
+    SDL_free(pixels);
     SDL_free(z_buffer);
     SDL_free(sprite_order);
     SDL_free(sprite_distance);
 
+    pixels = NULL;
     z_buffer = NULL;
     sprite_order = NULL;
     sprite_distance = NULL;
+    pixels_width = 0;
+    pixels_height = 0;
     sprite_capacity = 0;
 }
 
@@ -100,36 +182,32 @@ static Uint32 depth_view_color(const double distance) {
     return color;
 }
 
+static Uint32 surface_texel(const SDL_Surface *surface, const int x, const int y) {
+    const Uint8 *row = (const Uint8 *) surface->pixels + (size_t) y * (size_t) surface->pitch;
+    return ((const Uint32 *) row)[x];
+}
+
 static Uint32 tile_texel(const int id, const int x, const int y) {
-    const Uint32 *layer = texture_internal_get_tile_pixels() + (size_t) id * TILE_TEXTURE_WIDTH * TILE_TEXTURE_HEIGHT;
-    return layer[(y & (TILE_TEXTURE_HEIGHT - 1)) * TILE_TEXTURE_WIDTH + (x & (TILE_TEXTURE_WIDTH - 1))];
+    const SDL_Surface *surface = id >= 0 && id < TILE_COUNT ? tile_surfaces[id] : NULL;
+    if (!surface) return missing_color;
+
+    return surface_texel(surface, x & (TILE_TEXTURE_WIDTH - 1), y & (TILE_TEXTURE_HEIGHT - 1));
 }
 
-static Uint32 sprite_texel(const SpriteTextureId id, const int x, const int y) {
-    const Uint32 *layer = texture_internal_get_sprite_pixels() + (size_t) id * SPRITE_TEXTURE_MAX_WIDTH * SPRITE_TEXTURE_MAX_HEIGHT;
-    return layer[y * SPRITE_TEXTURE_MAX_WIDTH + x];
-}
-
-static RenderContext get_render_context(void) {
-    RenderContext ctx = {
-        .pos_x = player_get_pos_x(),
-        .pos_y = player_get_pos_y(),
-        .dir_x = player_get_dir_x(),
-        .dir_y = player_get_dir_y(),
-        .plane_x = player_get_plane_x(),
-        .plane_y = player_get_plane_y(),
-        .camera_height = player_get_height_offset(),
-        .screen_width = video_get_width(),
-        .screen_height = video_get_height(),
-        .pixels = video_internal_get_scene_pixels()
+static RenderContext get_render_context(const FrameView *view) {
+    return (RenderContext) {
+        .pos_x = view->pos_x,
+        .pos_y = view->pos_y,
+        .dir_x = view->dir_x,
+        .dir_y = view->dir_y,
+        .plane_x = view->plane_x,
+        .plane_y = view->plane_y,
+        .camera_height = view->camera_height,
+        .screen_width = pixels_width,
+        .screen_height = pixels_height,
+        .focal_length = view->focal_length,
+        .horizon_y = (int) view->horizon_y
     };
-
-    ctx.focal_length = ctx.screen_width / (2 * hypot(ctx.plane_x, ctx.plane_y));
-    ctx.horizon_y = ctx.screen_height / 2
-                  + (int) lround(ctx.focal_length * tan(player_get_pitch_offset()))
-                  + (int) lround(player_get_bob_offset());
-
-    return ctx;
 }
 
 static WallHit cast_ray(const double ray_x, const double ray_y, const RenderContext *ctx) {
@@ -179,8 +257,7 @@ static WallHit cast_ray(const double ray_x, const double ray_y, const RenderCont
     };
 }
 
-static void render_floor_ceiling(const RenderContext *ctx, const TileTextureId ceiling_tile,
-                                 const TileTextureId floor_tile, const bool depth_view) {
+static void render_floor_ceiling(const RenderContext *ctx, const bool depth_view) {
     // leftmost and rightmost rays, interpolated across each row
     const double left_x = ctx->dir_x - ctx->plane_x;
     const double left_y = ctx->dir_y - ctx->plane_y;
@@ -189,7 +266,7 @@ static void render_floor_ceiling(const RenderContext *ctx, const TileTextureId c
 
     for (int y = 0; y < ctx->screen_height; ++y) {
         const bool is_ceiling = y < ctx->horizon_y;
-        Uint32 *row_pixels = ctx->pixels + (size_t) y * (size_t) ctx->screen_width;
+        Uint32 *row_pixels = pixels + (size_t) y * (size_t) ctx->screen_width;
 
         const double p = (double) y + 0.5 - ctx->horizon_y;
         const double plane_height = is_ceiling ? 1.0 - ctx->camera_height : ctx->camera_height;
@@ -245,7 +322,7 @@ static void render_walls(const RenderContext *ctx, const bool depth_view) {
                 if (hit.side) color = darker(color);
             }
 
-            ctx->pixels[(size_t) y * (size_t) ctx->screen_width + (size_t) x] = color;
+            pixels[(size_t) y * (size_t) ctx->screen_width + (size_t) x] = color;
         }
     }
 }
@@ -283,9 +360,13 @@ static void render_sprites(const RenderContext *ctx, const bool depth_view) {
         const double transform_y = inv_det * (-ctx->plane_y * sprite_x + ctx->plane_x * sprite_y); // depth inside the screen
         if (transform_y <= 0.0) continue;
 
-        const int texture_width = texture_get_sprite_width(sprite.texture);
-        const int texture_height = texture_get_sprite_height(sprite.texture);
-        if (texture_width <= 0 || texture_height <= 0) continue;
+        const SDL_Surface *surface = (int) sprite.texture > SPRITE_NONE && (int) sprite.texture < SPRITE_COUNT
+            ? sprite_surfaces[sprite.texture]
+            : NULL;
+        if (!surface) continue;
+
+        const int texture_width = surface->w;
+        const int texture_height = surface->h;
 
         const double projection_scale = ctx->focal_length / transform_y;
         const double projected_width = (double) texture_width / TILE_TEXTURE_WIDTH * projection_scale;
@@ -311,22 +392,34 @@ static void render_sprites(const RenderContext *ctx, const bool depth_view) {
 
             for (int y = draw_y_start; y < draw_y_end; ++y) {
                 const int tex_y = CLAMP((int) ((y - top) / projected_height * texture_height), 0, texture_height - 1);
-                const Uint32 color = sprite_texel(sprite.texture, tex_x, tex_y);
+                const Uint32 color = surface_texel(surface, tex_x, tex_y);
 
                 // fully transparent texels are holes in the sprite
                 if ((color & alpha_mask) == 0) continue;
 
-                ctx->pixels[(size_t) y * (size_t) ctx->screen_width + (size_t) x] = depth_view ? depth_color : color;
+                pixels[(size_t) y * (size_t) ctx->screen_width + (size_t) x] = depth_view ? depth_color : color;
             }
         }
     }
 }
 
-void raycast_fallback_render(const TileTextureId ceiling_tile, const TileTextureId floor_tile, const bool depth_view) {
-    const RenderContext ctx = get_render_context();
-    if (!ctx.pixels || !z_buffer) return;
+bool raycast_fallback_render(const FrameView *view, const bool depth_view) {
+    SDL_Texture *scene_texture = video_internal_get_scene_texture();
+    if (!view || !pixels || !scene_texture) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot render without the CPU raycaster, a scene texture and a frame view");
+        return false;
+    }
 
-    render_floor_ceiling(&ctx, ceiling_tile, floor_tile, depth_view);
+    const RenderContext ctx = get_render_context(view);
+
+    render_floor_ceiling(&ctx, depth_view);
     render_walls(&ctx, depth_view);
     render_sprites(&ctx, depth_view);
+
+    if (!SDL_UpdateTexture(scene_texture, NULL, pixels, pixels_width * (int) sizeof(*pixels))) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to upload the CPU frame: %s", SDL_GetError());
+        return false;
+    }
+
+    return true;
 }
