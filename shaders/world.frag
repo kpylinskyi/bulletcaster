@@ -1,8 +1,8 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 
-// Walls, floor and ceiling. Every pixel casts its column's ray through the map
-// (the same DDA the CPU renderer used) and writes the wall distance as depth,
+// Walls, floor and ceiling. Each pixel reads its column's wall hit from the
+// column pass (shaders/columns.frag) and writes the wall distance as depth,
 // so sprites get the per-column occlusion the old z-buffer gave them.
 
 #define CAMERA_SET 3
@@ -10,9 +10,8 @@
 
 #define TILE_SIZE 64
 #define TILE_MASK (TILE_SIZE - 1)
-#define MAX_DDA_STEPS 256
 
-layout(set = 2, binding = 0) uniform sampler2D world_map; // R8_UNORM, value / 255
+layout(set = 2, binding = 0) uniform sampler2D column_hits; // see out_hit in shaders/columns.frag
 layout(set = 2, binding = 1) uniform sampler2DArray tile_textures;
 
 layout(location = 0) out vec4 out_color;
@@ -24,59 +23,14 @@ struct WallHit {
     float distance;
 };
 
-int map_at(ivec2 cell) {
-    if (any(lessThan(cell, ivec2(0))) || any(greaterThanEqual(cell, MAP_SIZE))) {
-        return 1;
-    }
-
-    return int(texelFetch(world_map, cell, 0).r * 255.0 + 0.5);
-}
-
-WallHit cast_ray(vec2 pos, vec2 ray) {
-    ivec2 map = ivec2(pos);
-
-    vec2 delta_dist = vec2(
-        ray.x == 0.0 ? 1e30 : abs(1.0 / ray.x),
-        ray.y == 0.0 ? 1e30 : abs(1.0 / ray.y)
-    );
-
-    ivec2 step_dir = ivec2(ray.x < 0.0 ? -1 : 1, ray.y < 0.0 ? -1 : 1);
-    vec2 side_dist = vec2(
-        ray.x < 0.0 ? (pos.x - float(map.x)) * delta_dist.x : (float(map.x) + 1.0 - pos.x) * delta_dist.x,
-        ray.y < 0.0 ? (pos.y - float(map.y)) * delta_dist.y : (float(map.y) + 1.0 - pos.y) * delta_dist.y
-    );
-
-    bool side = false;
-    int tile = 0;
-
-    for (int i = 0; i < MAX_DDA_STEPS && tile == 0; ++i) {
-        if (side_dist.x < side_dist.y) {
-            side_dist.x += delta_dist.x;
-            map.x += step_dir.x;
-            side = false;
-        } else {
-            side_dist.y += delta_dist.y;
-            map.y += step_dir.y;
-            side = true;
-        }
-
-        tile = map_at(map);
-    }
-
-    float distance = side ? side_dist.y - delta_dist.y : side_dist.x - delta_dist.x;
-
-    float wall_x = side ? pos.x + distance * ray.x : pos.y + distance * ray.y;
-    wall_x -= floor(wall_x);
-
-    int texture_x = int(wall_x * float(TILE_SIZE));
-    if (!side && ray.x > 0.0) texture_x = TILE_SIZE - texture_x - 1;
-    if (side && ray.y < 0.0) texture_x = TILE_SIZE - texture_x - 1;
+WallHit column_hit(int x) {
+    vec4 data = texelFetch(column_hits, ivec2(x, 0), 0);
 
     WallHit hit;
-    hit.texture_layer = tile - 1; // texture IDs start from 0
-    hit.texture_x = texture_x;
-    hit.side = side;
-    hit.distance = distance;
+    hit.distance = data.x;
+    hit.texture_layer = int(data.y);
+    hit.texture_x = int(data.z);
+    hit.side = data.w > 0.5;
     return hit;
 }
 
@@ -93,10 +47,7 @@ void main() {
     int y = int(pixel.y);
     int screen_height = int(SCREEN_SIZE.y);
 
-    float camera_x = 2.0 * pixel.x / SCREEN_SIZE.x - 1.0;
-    vec2 ray = CAMERA_DIR + CAMERA_PLANE * camera_x;
-
-    WallHit hit = cast_ray(CAMERA_POS, ray);
+    WallHit hit = column_hit(int(pixel.x));
 
     float projected_height = hit.distance > 0.0 ? FOCAL_LENGTH / hit.distance : SCREEN_SIZE.y;
     float wall_top = HORIZON_Y - (1.0 - CAMERA_HEIGHT) * projected_height;

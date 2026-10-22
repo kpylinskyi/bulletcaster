@@ -16,7 +16,8 @@
 #include "player/player.h"
 #include "world/world.h"
 
-// walls, floor and ceiling are ray cast per pixel in shaders/world.frag,
+// walls are ray cast once per column in shaders/columns.frag, then
+// walls, floor and ceiling are shaded per pixel in shaders/world.frag;
 // sprites are projected billboards in shaders/sprite.vert;
 // this file only feeds them the camera and the world
 
@@ -42,10 +43,15 @@ typedef struct {
     float texture[4];
 } SpriteInstance;
 
+// one texel per screen column, see out_hit in shaders/columns.frag
+static const SDL_GPUTextureFormat raycast_column_format = SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT;
+
+static SDL_GPUGraphicsPipeline *column_pipeline = NULL;
 static SDL_GPUGraphicsPipeline *world_pipeline = NULL;
 static SDL_GPUGraphicsPipeline *sprite_pipeline = NULL;
 static SDL_GPUSampler *nearest_sampler = NULL;
 static SDL_GPUTexture *map_texture = NULL;
+static SDL_GPUTexture *column_texture = NULL;
 
 static SDL_GPUBuffer *sprite_buffer = NULL;
 static SDL_GPUTransferBuffer *sprite_transfer = NULL;
@@ -55,6 +61,9 @@ static SDL_GPUGraphicsPipeline *create_pipeline(
     SDL_GPUDevice *device,
     const char *vertex_name, const ShaderResources vertex_resources,
     const char *fragment_name, const ShaderResources fragment_resources,
+    const SDL_GPUTextureFormat color_format,
+    // SDL_GPU_TEXTUREFORMAT_INVALID for a pass without depth
+    const SDL_GPUTextureFormat depth_format,
     const SDL_GPUCompareOp depth_compare
 ) {
     SDL_GPUShader *vertex = shader_load(device, vertex_name, vertex_resources);
@@ -73,16 +82,16 @@ static SDL_GPUGraphicsPipeline *create_pipeline(
             },
             .depth_stencil_state = {
                 .compare_op = depth_compare,
-                .enable_depth_test = true,
-                .enable_depth_write = true
+                .enable_depth_test = depth_format != SDL_GPU_TEXTUREFORMAT_INVALID,
+                .enable_depth_write = depth_format != SDL_GPU_TEXTUREFORMAT_INVALID
             },
             .target_info = {
                 .color_target_descriptions = &(SDL_GPUColorTargetDescription) {
-                    .format = VIDEO_SCENE_COLOR_FORMAT
+                    .format = color_format
                 },
                 .num_color_targets = 1,
-                .depth_stencil_format = video_internal_get_scene_depth_format(),
-                .has_depth_stencil_target = true
+                .depth_stencil_format = depth_format,
+                .has_depth_stencil_target = depth_format != SDL_GPU_TEXTUREFORMAT_INVALID
             }
         });
 
@@ -156,6 +165,24 @@ static bool upload_map(SDL_GPUDevice *device) {
     return ok;
 }
 
+static bool create_column_texture(SDL_GPUDevice *device) {
+    column_texture = SDL_CreateGPUTexture(device, &(SDL_GPUTextureCreateInfo) {
+        .type = SDL_GPU_TEXTURETYPE_2D,
+        .format = raycast_column_format,
+        .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
+        .width = (Uint32) video_get_width(),
+        .height = 1,
+        .layer_count_or_depth = 1,
+        .num_levels = 1
+    });
+    if (!column_texture) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create column texture: %s", SDL_GetError());
+        return false;
+    }
+
+    return true;
+}
+
 static bool create_sprite_buffers(SDL_GPUDevice *device) {
     sprite_capacity = world_get_sprites_count();
     if (sprite_capacity <= 0) return true;
@@ -186,15 +213,22 @@ bool raycast_init(void) {
         return false;
     }
 
+    const SDL_GPUTextureFormat depth_format = video_internal_get_scene_depth_format();
+
+    column_pipeline = create_pipeline(device,
+        "world.vert", (ShaderResources) {0},
+        "columns.frag", (ShaderResources) { .samplers = 1, .uniform_buffers = 1 },
+        raycast_column_format, SDL_GPU_TEXTUREFORMAT_INVALID, SDL_GPU_COMPAREOP_ALWAYS);
+
     world_pipeline = create_pipeline(device,
         "world.vert", (ShaderResources) {0},
         "world.frag", (ShaderResources) { .samplers = 2, .uniform_buffers = 1 },
-        SDL_GPU_COMPAREOP_ALWAYS);
+        VIDEO_SCENE_COLOR_FORMAT, depth_format, SDL_GPU_COMPAREOP_ALWAYS);
 
     sprite_pipeline = create_pipeline(device,
         "sprite.vert", (ShaderResources) { .storage_buffers = 1, .uniform_buffers = 1 },
         "sprite.frag", (ShaderResources) { .samplers = 1 },
-        SDL_GPU_COMPAREOP_LESS);
+        VIDEO_SCENE_COLOR_FORMAT, depth_format, SDL_GPU_COMPAREOP_LESS);
 
     nearest_sampler = SDL_CreateGPUSampler(device, &(SDL_GPUSamplerCreateInfo) {
         .min_filter = SDL_GPU_FILTER_NEAREST,
@@ -205,8 +239,8 @@ bool raycast_init(void) {
         .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
     });
 
-    if (!world_pipeline || !sprite_pipeline || !nearest_sampler ||
-        !upload_map(device) || !create_sprite_buffers(device)) {
+    if (!column_pipeline || !world_pipeline || !sprite_pipeline || !nearest_sampler ||
+        !upload_map(device) || !create_column_texture(device) || !create_sprite_buffers(device)) {
         raycast_teardown();
         return false;
     }
@@ -220,18 +254,22 @@ void raycast_teardown(void) {
     if (device) {
         SDL_WaitForGPUIdle(device);
 
+        if (column_pipeline) SDL_ReleaseGPUGraphicsPipeline(device, column_pipeline);
         if (world_pipeline) SDL_ReleaseGPUGraphicsPipeline(device, world_pipeline);
         if (sprite_pipeline) SDL_ReleaseGPUGraphicsPipeline(device, sprite_pipeline);
         if (nearest_sampler) SDL_ReleaseGPUSampler(device, nearest_sampler);
         if (map_texture) SDL_ReleaseGPUTexture(device, map_texture);
+        if (column_texture) SDL_ReleaseGPUTexture(device, column_texture);
         if (sprite_buffer) SDL_ReleaseGPUBuffer(device, sprite_buffer);
         if (sprite_transfer) SDL_ReleaseGPUTransferBuffer(device, sprite_transfer);
     }
 
+    column_pipeline = NULL;
     world_pipeline = NULL;
     sprite_pipeline = NULL;
     nearest_sampler = NULL;
     map_texture = NULL;
+    column_texture = NULL;
     sprite_buffer = NULL;
     sprite_transfer = NULL;
     sprite_capacity = 0;
@@ -321,7 +359,7 @@ static int upload_sprites(SDL_GPUDevice *device, SDL_GPUCommandBuffer *cmd) {
 
 void raycast_render(void) {
     SDL_GPUDevice *device = video_internal_get_device();
-    if (!device || !world_pipeline) return;
+    if (!device || !column_pipeline || !world_pipeline) return;
 
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(device);
     if (!cmd) {
@@ -334,6 +372,23 @@ void raycast_render(void) {
     SDL_PushGPUFragmentUniformData(cmd, 0, &camera, sizeof(camera));
 
     const int sprite_count = upload_sprites(device, cmd);
+
+    // one wall ray per column
+    SDL_GPURenderPass *column_pass = SDL_BeginGPURenderPass(cmd,
+        &(SDL_GPUColorTargetInfo) {
+            .texture = column_texture,
+            .load_op = SDL_GPU_LOADOP_DONT_CARE,
+            .store_op = SDL_GPU_STOREOP_STORE
+        },
+        1,
+        NULL);
+    SDL_BindGPUGraphicsPipeline(column_pass, column_pipeline);
+    SDL_BindGPUFragmentSamplers(column_pass, 0, &(SDL_GPUTextureSamplerBinding) {
+        .texture = map_texture,
+        .sampler = nearest_sampler
+    }, 1);
+    SDL_DrawGPUPrimitives(column_pass, 3, 1, 0, 0);
+    SDL_EndGPURenderPass(column_pass);
 
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd,
         &(SDL_GPUColorTargetInfo) {
@@ -355,7 +410,7 @@ void raycast_render(void) {
     // walls, floor and ceiling
     SDL_BindGPUGraphicsPipeline(pass, world_pipeline);
     SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[]) {
-        { .texture = map_texture, .sampler = nearest_sampler },
+        { .texture = column_texture, .sampler = nearest_sampler },
         { .texture = texture_internal_get_tiles(), .sampler = nearest_sampler }
     }, 2);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
