@@ -2,6 +2,15 @@
 
 #include <SDL3/SDL.h>
 
+#ifdef GAME_SHADER_FORMAT_MSL
+// Metal reserves "main", shadercross renames the entry point
+#define SHADER_EXTENSION "msl"
+#define SHADER_ENTRYPOINT "main0"
+#else
+#define SHADER_EXTENSION "spv"
+#define SHADER_ENTRYPOINT "main"
+#endif
+
 SDL_GPUShader *shader_load(SDL_GPUDevice *device, const char * const name, const ShaderResources resources) {
     SDL_GPUShaderStage stage;
     if (SDL_strstr(name, ".vert")) {
@@ -13,18 +22,8 @@ SDL_GPUShader *shader_load(SDL_GPUDevice *device, const char * const name, const
         return NULL;
     }
 
-#ifdef GAME_SHADER_FORMAT_MSL
-    const char * const shader_extension = "msl";
-    const char * const entrypoint = "main0";
-    const SDL_GPUShaderFormat shader_format = SDL_GPU_SHADERFORMAT_MSL;
-#else
-    const char * const shader_extension = "spv";
-    const char * const entrypoint = "main";
-    const SDL_GPUShaderFormat shader_format = SDL_GPU_SHADERFORMAT_SPIRV;
-#endif
-
     char path[256];
-    SDL_snprintf(path, sizeof(path), "shaders/%s.%s", name, shader_extension);
+    SDL_snprintf(path, sizeof(path), "shaders/%s." SHADER_EXTENSION, name);
 
     size_t code_size = 0;
     void *code = SDL_LoadFile(path, &code_size);
@@ -36,8 +35,8 @@ SDL_GPUShader *shader_load(SDL_GPUDevice *device, const char * const name, const
     SDL_GPUShader *shader = SDL_CreateGPUShader(device, &(SDL_GPUShaderCreateInfo) {
         .code_size = code_size,
         .code = code,
-        .entrypoint = entrypoint,
-        .format = shader_format,
+        .entrypoint = SHADER_ENTRYPOINT,
+        .format = SHADER_FORMAT,
         .stage = stage,
         .num_samplers = resources.samplers,
         .num_storage_buffers = resources.storage_buffers,

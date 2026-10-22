@@ -4,6 +4,7 @@
 
 #include "render/video.h"
 #include "render/video_internal.h"
+#include "render/shader.h"
 
 #include <SDL3/SDL.h>
 
@@ -125,13 +126,7 @@ bool video_init(void) {
         goto fail;
     }
 
-#ifdef GAME_SHADER_FORMAT_MSL
-    const SDL_GPUShaderFormat shader_format = SDL_GPU_SHADERFORMAT_MSL;
-#else
-    const SDL_GPUShaderFormat shader_format = SDL_GPU_SHADERFORMAT_SPIRV;
-#endif
-
-    device = SDL_CreateGPUDevice(shader_format, gpu_debug_mode, NULL);
+    device = SDL_CreateGPUDevice(SHADER_FORMAT, gpu_debug_mode, NULL);
     if (!device) {
         SDL_LogError(
             SDL_LOG_CATEGORY_RENDER,
