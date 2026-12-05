@@ -25,6 +25,10 @@ make distclean    # remove build directories
 | F3   | Toggle metrics           |
 | F4   | Toggle depth buffer view |
 
+## Dev log
+
+Design and development notes could be find here [docs/devlog.md](docs/devlog.md).
+
 ## References
 
 Learning resources behind the project are listed in [REFERENCES.md](REFERENCES.md).
