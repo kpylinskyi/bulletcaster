@@ -14,12 +14,13 @@
 #include "render/gpu/scene.h"
 #include "render/gpu/texture.h"
 
-static const Uint32 load_upload_capacity = 4u * 1024u * 1024u;   // texture arrays ~2.7 MB once they move here
+static const Uint32 load_upload_capacity = 4u * 1024u * 1024u;   // tile + sprite arrays ~2.75 MB, map 1.3 KB
 
 static bool depth_view = false;
 
-// load batch: every pass stages its static data, then one copy pass and one submit
-static bool init_passes(GpuDevice * gpu, const int scene_width) {
+// load batch: textures and passes stage their static data, then one copy pass and one submit.
+// No fence before the first frame: SDL starts submissions in order and tracks resource use itself.
+static bool load_gpu_resources(GpuDevice * gpu, const int scene_width) {
     GpuUploader * uploader = gpu_uploader_create(gpu, &(GpuUploaderDesc) {
         .capacity = load_upload_capacity,
         .debug_name = "load uploads"
@@ -38,6 +39,7 @@ static bool init_passes(GpuDevice * gpu, const int scene_width) {
 
     gpu_debug_group_push(cmd, "load uploads");
     bool ok = gpu_uploader_begin(uploader) &&
+              texture_init(gpu, uploader) &&
               passes_init(gpu, scene_width, &scene_targets, uploader) &&
               gpu_uploader_flush(uploader, cmd);
     gpu_debug_group_pop(cmd);
@@ -78,12 +80,7 @@ bool renderer_3d_init(void) {
         return false;
     }
 
-    if (!texture_init(gpu)) {
-        renderer_3d_teardown();
-        return false;
-    }
-
-    if (!init_passes(gpu, scene_width)) {
+    if (!load_gpu_resources(gpu, scene_width)) {
         renderer_3d_teardown();
         return false;
     }
