@@ -40,7 +40,21 @@ else()
             GIT_REPOSITORY https://github.com/KhronosGroup/glslang.git
             GIT_TAG 15.4.0
             GIT_SHALLOW TRUE)
+
+    # Build tool only: keep it static (shared glslang fails on MinGW with dllimport errors)
+    set(BUILD_SHARED_LIBS OFF)
     FetchContent_MakeAvailable(glslang)
+    unset(BUILD_SHARED_LIBS)
+
+    # MinGW: drop glslang's -static (static winpthread misses __intrinsic_setjmpex)
+    if(MINGW AND TARGET glslang-standalone)
+        get_target_property(_glslang_link_options glslang-standalone LINK_OPTIONS)
+        if(_glslang_link_options)
+            list(REMOVE_ITEM _glslang_link_options -static)
+            set_target_properties(glslang-standalone PROPERTIES LINK_OPTIONS "${_glslang_link_options}")
+        endif()
+    endif()
+
     set(SHADER_COMPILER $<TARGET_FILE:glslang-standalone>)
     set(SHADER_COMPILER_ARGS -V --target-env vulkan1.0)
     set(SHADER_COMPILER_DEPENDS glslang-standalone)
