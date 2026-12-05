@@ -213,6 +213,10 @@ bool scene_render(const FrameView *view, const bool depth_view) {
     return true;
 }
 
+Uint32 scene_get_upload_bytes(void) {
+    return gpu_uploader_last_batch_bytes(frame_uploader);
+}
+
 SDL_GPUTexture *scene_get_color_texture(void) {
     return color_texture;
 }

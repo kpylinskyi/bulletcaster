@@ -118,3 +118,7 @@ void renderer_3d_set_depth_view(const bool enabled) {
 bool renderer_3d_get_depth_view(void) {
     return depth_view;
 }
+
+unsigned int renderer_3d_get_upload_bytes(void) {
+    return video_internal_get_gpu() ? scene_get_upload_bytes() : 0;
+}

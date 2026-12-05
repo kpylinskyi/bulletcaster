@@ -41,6 +41,7 @@ struct GpuUploader {
     Uint32 capacity;
     Uint32 offset;                  // end of the last allocation
     Uint32 high_water;
+    Uint32 last_batch;              // bytes the last flush uploaded
     GpuUploadCopy copies[GPU_UPLOAD_MAX_COPIES];
     int copy_count;
 };
@@ -226,6 +227,7 @@ bool gpu_uploader_flush(GpuUploader * uploader, SDL_GPUCommandBuffer * cmd) {
     uploader->mapped = NULL;
 
     const int copy_count = uploader->copy_count;
+    uploader->last_batch = uploader->offset;
     uploader->copy_count = 0;
     uploader->offset = 0;
     if (copy_count == 0) return true;       // no empty copy pass
@@ -246,4 +248,8 @@ bool gpu_uploader_flush(GpuUploader * uploader, SDL_GPUCommandBuffer * cmd) {
 
 Uint32 gpu_uploader_bytes_used(const GpuUploader * uploader) {
     return uploader ? uploader->high_water : 0;
+}
+
+Uint32 gpu_uploader_last_batch_bytes(const GpuUploader * uploader) {
+    return uploader ? uploader->last_batch : 0;
 }

@@ -47,5 +47,6 @@ void * gpu_uploader_alloc_texture(GpuUploader * uploader, const GpuUploadTexture
 bool gpu_uploader_flush(GpuUploader * uploader, SDL_GPUCommandBuffer * cmd);
 
 Uint32 gpu_uploader_bytes_used(const GpuUploader * uploader);   // peak since create
+Uint32 gpu_uploader_last_batch_bytes(const GpuUploader * uploader);  // bytes of the last flushed batch
 
 #endif //BULLETCASTER_GPU_UPLOAD_H
