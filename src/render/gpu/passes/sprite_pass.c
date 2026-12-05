@@ -9,7 +9,6 @@
 #include "bindings.h"
 #include "render/gpu/gpu_pipeline.h"
 #include "render/gpu/texture.h"
-#include "render/gpu/gpu.h"
 #include "render/gpu/gpu_resources.h"
 #include "render/gpu_types.h"
 #include "world/sprite.h"
@@ -34,7 +33,6 @@ static const GpuShaderDesc sprite_fs = {
 
 static SDL_GPUGraphicsPipeline *pipeline = NULL;
 static SDL_GPUBuffer *instance_buffer = NULL;
-static SDL_GPUTransferBuffer *instance_transfer = NULL;
 static SDL_GPUSampler *sampler = NULL;
 static int instance_capacity = 0;
 
@@ -67,14 +65,7 @@ bool sprite_pass_init(const GpuDevice * gpu, const PassTargetFormats * targets) 
             .size = size,
             .debug_name = "sprite instances"
         });
-        instance_transfer = SDL_CreateGPUTransferBuffer(device, &(SDL_GPUTransferBufferCreateInfo) {
-            .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
-            .size = size
-        });
-        if (!instance_transfer) {
-            SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create sprite instance transfer buffer: %s", SDL_GetError());
-        }
-        if (!instance_buffer || !instance_transfer) {
+        if (!instance_buffer) {
             sprite_pass_teardown(gpu);
             return false;
         }
@@ -86,21 +77,19 @@ bool sprite_pass_init(const GpuDevice * gpu, const PassTargetFormats * targets) 
 void sprite_pass_teardown(const GpuDevice * gpu) {
     gpu_pipeline_release(gpu, &pipeline);
     gpu_buffer_release(gpu, &instance_buffer);
-    gpu_transfer_buffer_release(gpu, &instance_transfer);
     sampler = NULL;
     instance_capacity = 0;
 }
 
-bool sprite_pass_upload(const GpuDevice * gpu, SDL_GPUCommandBuffer *cmd, Uint32 *instance_count) {
-    SDL_GPUDevice *device = gpu_device_handle(gpu);
-    if (!device || !cmd || !instance_count) return false;
+bool sprite_pass_prepare(GpuUploader * uploader, Uint32 * instance_count) {
+    if (!uploader || !instance_count) return false;
     *instance_count = 0;
     if (instance_capacity <= 0) return true;
 
-    SpriteInstance *instances = gpu_map_transfer_buffer(device, instance_transfer, true);
-    if (!instances) {
-        return false;
-    }
+    // cycle: last frame's draw may still read instance_buffer
+    SpriteInstance * instances = gpu_uploader_alloc_buffer(uploader, instance_buffer, 0,
+        (Uint32) instance_capacity * (Uint32) sizeof(SpriteInstance), true);
+    if (!instances) return false;
 
     Uint32 count = 0;
     for (int i = 0; i < instance_capacity; ++i) {
@@ -125,13 +114,6 @@ bool sprite_pass_upload(const GpuDevice * gpu, SDL_GPUCommandBuffer *cmd, Uint32
         };
     }
 
-    gpu_unmap_transfer_buffer(device, instance_transfer);
-    if (count == 0) return true;
-
-    if (!gpu_upload_buffer(cmd, instance_transfer, instance_buffer, 0, 0,
-        count * (Uint32) sizeof(SpriteInstance), true)) {
-        return false;
-    }
     *instance_count = count;
     return true;
 }
