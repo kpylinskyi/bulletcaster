@@ -8,12 +8,30 @@
 
 #include "render/gpu/gpu_resources.h"
 
+typedef enum GpuUploadKind {
+    GPU_UPLOAD_BUFFER,
+    GPU_UPLOAD_TEXTURE
+} GpuUploadKind;
+
+// one recorded copy; kind says which union member is valid
 typedef struct GpuUploadCopy {
+    GpuUploadKind kind;
     Uint32 src_offset;              // into the transfer buffer
-    SDL_GPUBuffer * dst;
-    Uint32 dst_offset;
-    Uint32 size;
-    bool cycle;
+    union {
+        struct {
+            SDL_GPUBuffer * dst;
+            Uint32 dst_offset;
+            Uint32 size;
+            bool cycle;
+        } buffer;
+        struct {
+            SDL_GPUTexture * dst;
+            Uint32 first_layer;
+            Uint32 layer_count;
+            Uint32 width, height;
+            Uint32 layer_size;      // bytes; layer i starts at src_offset + i * layer_size
+        } texture;
+    };
 } GpuUploadCopy;
 
 struct GpuUploader {
@@ -30,6 +48,27 @@ struct GpuUploader {
 // gingerBill: align must be a power of two
 static Uint32 align_forward(const Uint32 value, const Uint32 align) {
     return (value + (align - 1u)) & ~(align - 1u);
+}
+
+// reserve size bytes at an aligned offset and one copy slot; logs and returns false when full
+static bool reserve(GpuUploader * uploader, const Uint32 size, const Uint32 align, Uint32 * start) {
+    const Uint32 aligned = align_forward(uploader->offset, align);
+    if (aligned > uploader->capacity || size > uploader->capacity - aligned) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GPU uploader: full, %u bytes requested, %u of %u used",
+            size, uploader->offset, uploader->capacity);
+        return false;
+    }
+    if (uploader->copy_count >= GPU_UPLOAD_MAX_COPIES) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GPU uploader: more than %d pending copies", GPU_UPLOAD_MAX_COPIES);
+        return false;
+    }
+
+    *start = aligned;
+    uploader->offset = aligned + size;
+    if (uploader->offset > uploader->high_water) {
+        uploader->high_water = uploader->offset;
+    }
+    return true;
 }
 
 GpuUploader * gpu_uploader_create(const GpuDevice * gpu, const GpuUploaderDesc * desc) {
@@ -91,34 +130,91 @@ bool gpu_uploader_begin(GpuUploader * uploader) {
 
 void * gpu_uploader_alloc_buffer(GpuUploader * uploader, SDL_GPUBuffer * buffer, const Uint32 dst_offset, const Uint32 size, const bool cycle) {
     if (!uploader || !uploader->mapped || !buffer || size == 0) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GPU uploader: alloc outside begin/flush or with invalid arguments");
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GPU uploader: buffer alloc outside begin/flush or with invalid arguments");
         return NULL;
     }
 
-    const Uint32 start = align_forward(uploader->offset, GPU_UPLOAD_ALIGNMENT);
-    if (start > uploader->capacity || size > uploader->capacity - start) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GPU uploader: full, %u bytes requested, %u of %u used",
-            size, uploader->offset, uploader->capacity);
-        return NULL;
-    }
-    if (uploader->copy_count >= GPU_UPLOAD_MAX_COPIES) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GPU uploader: more than %d pending copies", GPU_UPLOAD_MAX_COPIES);
-        return NULL;
-    }
+    Uint32 start;
+    if (!reserve(uploader, size, GPU_UPLOAD_ALIGNMENT, &start)) return NULL;
 
     uploader->copies[uploader->copy_count++] = (GpuUploadCopy) {
+        .kind = GPU_UPLOAD_BUFFER,
         .src_offset = start,
-        .dst = buffer,
-        .dst_offset = dst_offset,
-        .size = size,
-        .cycle = cycle
+        .buffer = { .dst = buffer, .dst_offset = dst_offset, .size = size, .cycle = cycle }
     };
-
-    uploader->offset = start + size;
-    if (uploader->offset > uploader->high_water) {
-        uploader->high_water = uploader->offset;
-    }
     return uploader->mapped + start;
+}
+
+void * gpu_uploader_alloc_texture(GpuUploader * uploader, const GpuUploadTextureRegion * region) {
+    if (!uploader || !uploader->mapped || !region || !region->texture ||
+        region->width == 0 || region->height == 0 || region->bytes_per_texel == 0) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GPU uploader: texture alloc outside begin/flush or with invalid arguments");
+        return NULL;
+    }
+
+    const Uint32 layers = region->layer_count ? region->layer_count : 1u;
+
+    // Uint64 so a bad region can't wrap around
+    const Uint64 layer_size = (Uint64) region->width * region->height * region->bytes_per_texel;
+    const Uint64 size = layer_size * layers;
+    if (size > uploader->capacity) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "GPU uploader: texture region of %llu bytes exceeds capacity %u",
+            (unsigned long long) size, uploader->capacity);
+        return NULL;
+    }
+
+    Uint32 start;
+    if (!reserve(uploader, (Uint32) size, GPU_UPLOAD_TEXTURE_ALIGNMENT, &start)) return NULL;
+
+    // one entry for all layers; flush expands it into one copy per layer
+    uploader->copies[uploader->copy_count++] = (GpuUploadCopy) {
+        .kind = GPU_UPLOAD_TEXTURE,
+        .src_offset = start,
+        .texture = {
+            .dst = region->texture,
+            .first_layer = region->first_layer,
+            .layer_count = layers,
+            .width = region->width,
+            .height = region->height,
+            .layer_size = (Uint32) layer_size
+        }
+    };
+    return uploader->mapped + start;
+}
+
+static void record_copy(SDL_GPUCopyPass * pass, SDL_GPUTransferBuffer * transfer, const GpuUploadCopy * copy) {
+    switch (copy->kind) {
+    case GPU_UPLOAD_BUFFER:
+        SDL_UploadToGPUBuffer(pass,
+            &(SDL_GPUTransferBufferLocation) { .transfer_buffer = transfer, .offset = copy->src_offset },
+            &(SDL_GPUBufferRegion) {
+                .buffer = copy->buffer.dst,
+                .offset = copy->buffer.dst_offset,
+                .size = copy->buffer.size
+            },
+            copy->buffer.cycle);
+        break;
+
+    case GPU_UPLOAD_TEXTURE:
+        for (Uint32 layer = 0; layer < copy->texture.layer_count; ++layer) {
+            SDL_UploadToGPUTexture(pass,
+                &(SDL_GPUTextureTransferInfo) {
+                    .transfer_buffer = transfer,
+                    .offset = copy->src_offset + layer * copy->texture.layer_size,
+                    .pixels_per_row = copy->texture.width,      // tightly packed rows
+                    .rows_per_layer = copy->texture.height
+                },
+                &(SDL_GPUTextureRegion) {
+                    .texture = copy->texture.dst,
+                    .layer = copy->texture.first_layer + layer,
+                    .w = copy->texture.width,
+                    .h = copy->texture.height,
+                    .d = 1
+                },
+                false);     // written once at load, never in use by an earlier frame
+        }
+        break;
+    }
 }
 
 bool gpu_uploader_flush(GpuUploader * uploader, SDL_GPUCommandBuffer * cmd) {
@@ -141,11 +237,7 @@ bool gpu_uploader_flush(GpuUploader * uploader, SDL_GPUCommandBuffer * cmd) {
     }
 
     for (int i = 0; i < copy_count; ++i) {
-        const GpuUploadCopy * copy = &uploader->copies[i];
-        SDL_UploadToGPUBuffer(pass,
-            &(SDL_GPUTransferBufferLocation) { .transfer_buffer = uploader->transfer, .offset = copy->src_offset },
-            &(SDL_GPUBufferRegion) { .buffer = copy->dst, .offset = copy->dst_offset, .size = copy->size },
-            copy->cycle);
+        record_copy(pass, uploader->transfer, &uploader->copies[i]);
     }
 
     SDL_EndGPUCopyPass(pass);
