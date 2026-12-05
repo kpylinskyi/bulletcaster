@@ -36,9 +36,8 @@ duplicated upload code and literal binding numbers.
 ## Cleanup and shared contracts
 
 The C code and the shaders agreed on binding slots, resource counts and struct
-layouts only by repeating numbers. `transfer.c` was an uncompiled copy of `gpu.c`.
+layouts only by repeating numbers.
 
-- Deleted `transfer.c` / `transfer.h`.
 - `shaders/shared/bindings.h`: one header for both sides with descriptor sets,
   binding slots, per-pass resource counts and vertex counts (`BC_*`). The C
   passes use it instead of literal numbers.
