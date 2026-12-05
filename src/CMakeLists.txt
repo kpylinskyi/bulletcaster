@@ -26,7 +26,6 @@ target_sources(BulletCaster PRIVATE
         render/gpu/shader.c
         render/gpu/passes/sprite_pass.c
         render/gpu/texture.c
-        render/gpu/gpu.c
         render/gpu/gpu_upload.c
         render/gpu/passes/world_pass.c
         render/video.c
