@@ -8,11 +8,51 @@
 #include "render/video_internal.h"
 #include "render/renderer_3d.h"
 #include "render/raycast_fallback.h"
+#include "render/gpu/gpu_resources.h"
+#include "render/gpu/gpu_upload.h"
 #include "render/gpu/passes.h"
 #include "render/gpu/scene.h"
 #include "render/gpu/texture.h"
 
+static const Uint32 load_upload_capacity = 4u * 1024u * 1024u;   // texture arrays ~2.7 MB once they move here
+
 static bool depth_view = false;
+
+// load batch: every pass stages its static data, then one copy pass and one submit
+static bool init_passes(GpuDevice * gpu, const int scene_width) {
+    GpuUploader * uploader = gpu_uploader_create(gpu, &(GpuUploaderDesc) {
+        .capacity = load_upload_capacity,
+        .debug_name = "load uploads"
+    });
+    if (!uploader) return false;
+
+    SDL_GPUCommandBuffer * cmd = SDL_AcquireGPUCommandBuffer(gpu_device_handle(gpu));
+    if (!cmd) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to acquire load command buffer: %s", SDL_GetError());
+        gpu_uploader_destroy(uploader);
+        return false;
+    }
+
+    // passes draw into the scene targets, so their pipelines take the scene's formats
+    const PassTargetFormats scene_targets = scene_get_target_formats();
+
+    gpu_debug_group_push(cmd, "load uploads");
+    bool ok = gpu_uploader_begin(uploader) &&
+              passes_init(gpu, scene_width, &scene_targets, uploader) &&
+              gpu_uploader_flush(uploader, cmd);
+    gpu_debug_group_pop(cmd);
+
+    if (ok) {
+        ok = SDL_SubmitGPUCommandBuffer(cmd);
+        if (!ok) SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to submit load uploads: %s", SDL_GetError());
+    } else {
+        SDL_CancelGPUCommandBuffer(cmd);
+    }
+
+    // safe right after submit: SDL keeps the transfer buffer alive until the GPU is done with it
+    gpu_uploader_destroy(uploader);
+    return ok;
+}
 
 static bool init_fallback(const int scene_width, const int scene_height) {
     if (!raycast_fallback_init(scene_width, scene_height) ||
@@ -43,9 +83,7 @@ bool renderer_3d_init(void) {
         return false;
     }
 
-    // passes draw into the scene targets, so their pipelines take the scene's formats
-    const PassTargetFormats scene_targets = scene_get_target_formats();
-    if (!passes_init(gpu, scene_width, &scene_targets)) {
+    if (!init_passes(gpu, scene_width)) {
         renderer_3d_teardown();
         return false;
     }

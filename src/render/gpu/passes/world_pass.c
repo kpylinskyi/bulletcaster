@@ -9,7 +9,6 @@
 #include "bindings.h"
 #include "render/gpu/gpu_pipeline.h"
 #include "render/gpu/texture.h"
-#include "render/gpu/gpu.h"
 #include "render/gpu/gpu_resources.h"
 #include "world/world.h"
 
@@ -47,9 +46,8 @@ static SDL_GPUTexture *map_texture = NULL;
 static SDL_GPUTexture *column_texture = NULL;
 static SDL_GPUSampler *sampler = NULL;
 
-static bool upload_world_map(const GpuDevice *gpu) {
-    SDL_GPUDevice *device = gpu_device_handle(gpu);
-
+// stages the map into the load batch; the copy runs when the caller flushes
+static bool stage_world_map(const GpuDevice *gpu, GpuUploader *uploader) {
     map_texture = gpu_texture_create(gpu, &(GpuTextureDesc) {
         .format = SDL_GPU_TEXTUREFORMAT_R8_UNORM,
         .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
@@ -59,39 +57,26 @@ static bool upload_world_map(const GpuDevice *gpu) {
     });
     if (!map_texture) return false;
 
-    SDL_GPUTransferBuffer *transfer = SDL_CreateGPUTransferBuffer(device, &(SDL_GPUTransferBufferCreateInfo) {
-        .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
-        .size = MAP_W * MAP_H
+    Uint8 *cells = gpu_uploader_alloc_texture(uploader, &(GpuUploadTextureRegion) {
+        .texture = map_texture,
+        .layer_count = 1,
+        .width = MAP_W,
+        .height = MAP_H,
+        .bytes_per_texel = 1                    // R8
     });
-    if (!transfer) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create map transfer buffer: %s", SDL_GetError());
-        return false;
-    }
-
-    Uint8 *cells = gpu_map_transfer_buffer(device, transfer, false);
-    if (!cells) {
-        gpu_transfer_buffer_release(gpu, &transfer);
-        return false;
-    }
+    if (!cells) return false;
 
     for (int y = 0; y < MAP_H; ++y) {
         for (int x = 0; x < MAP_W; ++x) {
             cells[y * MAP_W + x] = (Uint8) world_get_map(x, y);
         }
     }
-
-    gpu_unmap_transfer_buffer(device, transfer);
-
-    const bool uploaded = gpu_upload_texture_layers(
-        device, transfer, map_texture, MAP_W * MAP_H, 1, MAP_W, MAP_H, false);
-
-    gpu_transfer_buffer_release(gpu, &transfer);
-    return uploaded;
+    return true;
 }
 
-bool world_pass_init(const GpuDevice * gpu, const int column_count, const PassTargetFormats * targets) {
+bool world_pass_init(const GpuDevice * gpu, const int column_count, const PassTargetFormats * targets, GpuUploader * uploader) {
     SDL_GPUDevice *device = gpu_device_handle(gpu);
-    if (!device || column_count <= 0 || !targets) return false;
+    if (!device || column_count <= 0 || !targets || !uploader) return false;
 
     // its own render pass with no depth target
     column_pipeline = gpu_pipeline_create(gpu, &(GpuGraphicsPipelineDesc) {
@@ -125,7 +110,7 @@ bool world_pass_init(const GpuDevice * gpu, const int column_count, const PassTa
 
     sampler = gpu_device_sampler(gpu, GPU_SAMPLER_POINT_CLAMP);
 
-    if (!column_pipeline || !column_texture || !pipeline || !sampler || !upload_world_map(gpu)) {
+    if (!column_pipeline || !column_texture || !pipeline || !sampler || !stage_world_map(gpu, uploader)) {
         world_pass_teardown(gpu);
         return false;
     }
