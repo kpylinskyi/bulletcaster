@@ -9,14 +9,15 @@
 #include <SDL3/SDL_gpu.h>
 
 #include "render/gpu/gpu_device.h"
+#include "render/gpu/gpu_upload.h"
 #include "world/sprite.h"
 
 // sprites are packed into layers of this size, smaller ones use the top-left corner
 #define SPRITE_TEXTURE_MAX_WIDTH  64
 #define SPRITE_TEXTURE_MAX_HEIGHT 64
 
-// loads tile and sprite arrays and uploads them to the GPU
-bool texture_init(GpuDevice *gpu);
+// loads tile and sprite arrays and stages them into uploader; the copy runs when the caller flushes
+bool texture_init(GpuDevice *gpu, GpuUploader *uploader);
 void texture_teardown(void);
 
 int texture_get_sprite_width(SpriteTextureId id);

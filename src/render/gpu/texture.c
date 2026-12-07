@@ -3,7 +3,6 @@
 //
 
 #include "render/gpu/texture.h"
-#include "render/gpu/gpu.h"
 #include "render/gpu/gpu_resources.h"
 
 #include <string.h>
@@ -97,9 +96,10 @@ static void fill_missing(Uint8 *layer, const int width, const int height) {
     }
 }
 
-static SDL_GPUTexture *create_texture_array(const GpuDevice *gpu_device, const TextureArrayDesc *desc) {
-    SDL_GPUDevice *device = gpu_device_handle(gpu_device);
-    const Uint32 layer_size = (Uint32) desc->layer_width * (Uint32) desc->layer_height * 4u;
+// stages every layer into the load batch; on failure the caller cancels the batch,
+// so the copy recorded for the released texture never runs
+static SDL_GPUTexture *create_texture_array(const GpuDevice *gpu_device, GpuUploader *uploader, const TextureArrayDesc *desc) {
+    const size_t layer_size = (size_t) desc->layer_width * (size_t) desc->layer_height * 4u;
 
     SDL_GPUTexture *texture = gpu_texture_create(gpu_device, &(GpuTextureDesc) {
         .type = SDL_GPU_TEXTURETYPE_2D_ARRAY,
@@ -112,17 +112,14 @@ static SDL_GPUTexture *create_texture_array(const GpuDevice *gpu_device, const T
     });
     if (!texture) return NULL;
 
-    SDL_GPUTransferBuffer *transfer = SDL_CreateGPUTransferBuffer(device, &(SDL_GPUTransferBufferCreateInfo) {
-        .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
-        .size = layer_size * (Uint32) desc->layer_count
+    Uint8 *staging = gpu_uploader_alloc_texture(uploader, &(GpuUploadTextureRegion) {
+        .texture = texture,
+        .layer_count = (Uint32) desc->layer_count,
+        .width = (Uint32) desc->layer_width,
+        .height = (Uint32) desc->layer_height,
+        .bytes_per_texel = 4                    // RGBA8
     });
-    if (!transfer) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Failed to create texture transfer buffer: %s", SDL_GetError());
-        gpu_texture_release(gpu_device, &texture);
-        return NULL;
-    }
 
-    Uint8 *staging = gpu_map_transfer_buffer(device, transfer, false);
     bool ok = staging != NULL;
 
     for (int id = 0; ok && id < desc->layer_count; ++id) {
@@ -150,17 +147,6 @@ static SDL_GPUTexture *create_texture_array(const GpuDevice *gpu_device, const T
         SDL_DestroySurface(surface);
     }
 
-    if (staging) {
-        gpu_unmap_transfer_buffer(device, transfer);
-    }
-
-    if (ok) {
-        ok = gpu_upload_texture_layers(
-            device, transfer, texture, layer_size, (Uint32) desc->layer_count,
-            (Uint32) desc->layer_width, (Uint32) desc->layer_height, false);
-    }
-
-    gpu_transfer_buffer_release(gpu_device, &transfer);
     if (!ok) {
         gpu_texture_release(gpu_device, &texture);   // sets texture to NULL
     }
@@ -168,16 +154,16 @@ static SDL_GPUTexture *create_texture_array(const GpuDevice *gpu_device, const T
     return texture;
 }
 
-bool texture_init(GpuDevice * gpu_device) {
+bool texture_init(GpuDevice * gpu_device, GpuUploader * uploader) {
     SDL_GPUDevice *device = gpu_device_handle(gpu_device);
-    if (!device) {
-        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot load textures without a GPU device");
+    if (!device || !uploader) {
+        SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Cannot load textures without a GPU device and an uploader");
         return false;
     }
 
     gpu = gpu_device;
 
-    tile_array = create_texture_array(gpu, &(TextureArrayDesc) {
+    tile_array = create_texture_array(gpu, uploader, &(TextureArrayDesc) {
         .layer_width = TILE_TEXTURE_WIDTH,
         .layer_height = TILE_TEXTURE_HEIGHT,
         .layer_count = TILE_COUNT,
@@ -187,7 +173,7 @@ bool texture_init(GpuDevice * gpu_device) {
         .debug_name = "tile array"
     });
 
-    sprite_array = create_texture_array(gpu, &(TextureArrayDesc) {
+    sprite_array = create_texture_array(gpu, uploader, &(TextureArrayDesc) {
         .layer_width = SPRITE_TEXTURE_MAX_WIDTH,
         .layer_height = SPRITE_TEXTURE_MAX_HEIGHT,
         .layer_count = SPRITE_COUNT,

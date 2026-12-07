@@ -9,8 +9,8 @@
 #include <SDL3/SDL.h>
 
 enum {
-    VIDEO_WIDTH = 1920,
-    VIDEO_HEIGHT = 1280
+    VIDEO_WIDTH = 1280,
+    VIDEO_HEIGHT = 720
 };
 
 static SDL_Window *window = NULL;

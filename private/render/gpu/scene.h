@@ -19,6 +19,8 @@ void scene_teardown(void);
 bool scene_render(const FrameView *view, bool depth_view);
 
 SDL_GPUTexture *scene_get_color_texture(void);
+// bytes the last frame uploaded, for the metrics overlay
+Uint32 scene_get_upload_bytes(void);
 // formats of the scene color and depth targets, for the passes that draw into them
 PassTargetFormats scene_get_target_formats(void);
 
